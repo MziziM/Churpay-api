@@ -3020,6 +3020,9 @@
       if(!p.addressLine1 && !p.suburb) showToast((p.fullName || 'This member') + ' has no address on their profile yet. Type it here and it goes onto everyone in the household.');
     }
     var betaActionGuide = {
+      bankInboxGiver:{ title:'Who gave', detail:'', cta:'Use this person', mode:'Live posting', modeClass:'live', fields:[
+        {label:'Name, phone or member number', name:'memberRef', placeholder:'Thandi Mokoena or 0710000000', required:true, people:true}
+      ] },
       recordGiving:{ title:'Record giving', detail:'Record a gift received in cash or EFT. It appears in finance immediately.', cta:'Record giving', mode:'Live posting', modeClass:'live', fields:[
         {label:'Fund', name:'fundId', type:'select', options:fundSelectOptions, required:true},
         {label:'Who gave', name:'donorMode', type:'select', options:[{label:'Anonymous', value:'ANONYMOUS'}, {label:'A named giver', value:'NAMED'}, {label:'Not known', value:'UNATTRIBUTED'}], required:true},
@@ -11169,6 +11172,10 @@
       // an inbox kept from before this field existed: without it Send did nothing at all
       if(!live.bankInbox.sending) live.bankInbox.sending = {};
       if(!live.bankInbox.ministryPicks) live.bankInbox.ministryPicks = {};
+      // who gave an EFT (founder 2026-12-01): givers = what a person chose for a line (false = "nobody" on purpose),
+      // suggested = the one member a line names, found by the server
+      if(!live.bankInbox.givers) live.bankInbox.givers = {};
+      if(!live.bankInbox.suggested) live.bankInbox.suggested = {};
       return live.bankInbox;
     }
     function bankInboxNotify(){ try{ document.dispatchEvent(new CustomEvent('beta:live-rendered', { detail:{ panel:'giving' } })); }catch(_e){} }
@@ -11179,6 +11186,7 @@
       return apiRequest('/api/admin/statement-inbox').then(function(data){
         // a line whose send is still on its way stays off the page (it would pop back in and out)
         st.rows = arrayOf(data && data.rows).filter(function(r){ return !st.sending[r.id]; }); st.categories = arrayOf(data && data.categories); st.rules = arrayOf(data && data.rules);
+        st.suggested = data && data.givers && typeof data.givers === 'object' ? data.givers : {};
         st.error = '';
         var keep = {}; st.rows.forEach(function(r){ if(st.picks[r.id]) keep[r.id] = st.picks[r.id]; }); st.picks = keep;
       }).catch(function(err){ st.error = err && err.message ? err.message : 'The Bank inbox could not load.'; })
@@ -11225,6 +11233,17 @@
       // an answer is remembered unless the tick is taken off (founder 2026-11-17: "it gets saved for next run", "more
       // automated"): the same payee next month is then sorted without asking
       line.always = st.always[row.id] !== false;
+      // Who gave: only for giving to a fund. A person's own choice first; then the giver remembered with this exact
+      // bank text (never a text the line merely starts with: "tithe" must not hand every tithe to one person); then
+      // the one member the line names. The gift is then saved under that person and shows on their profile.
+      line.giver = null;
+      if(line.kind === 'INCOME' && line.fundId && !line.mixed && !line.skipOnly){
+        var chosenGiver = st.givers[row.id];
+        var exactKeys = [bankInboxRuleKey(row.description), bankInboxRuleKey(row.reference)];
+        if(chosenGiver) line.giver = chosenGiver;
+        else if(chosenGiver !== false && rule && rule.memberPk && exactKeys.indexOf(rule.matchKey) >= 0) line.giver = { memberPk:rule.memberPk, name:rule.memberName || 'Member' };
+        else if(chosenGiver !== false && st.suggested[row.id] && st.suggested[row.id].memberPk) line.giver = { memberPk:st.suggested[row.id].memberPk, name:st.suggested[row.id].name || 'Member', guess:true };
+      }
       line.campusId = st.branchPicks[row.id] || mainBranchId();
       // the ministry a spending line belongs to (empty = the whole church); it lands on the expense
       line.ministryId = line.kind === 'EXPENSE' ? (st.ministryPicks[row.id] || '') : '';
@@ -11272,7 +11291,7 @@
       var base = { inboxId:line.id, date:r.date, description:r.description || '', reference:r.reference || '', incomeAmount:line.income, expenseAmount:line.expense, campusId:line.campusId || undefined };
       if(line.skipOnly) return Object.assign(base, { importType:'PAYSTACK_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:'PAYSTACK_SETTLEMENT' });
       if(line.kind === 'INCOME'){
-        if(line.fundId) return Object.assign(base, { importType:'GIVING_INCOME', reviewStatus:'READY', skipImport:false, fundId:line.fundId, fundName:bankInboxFundName(line.fundId), incomeCategory:'Giving income' });
+        if(line.fundId) return Object.assign(base, { importType:'GIVING_INCOME', reviewStatus:'READY', skipImport:false, fundId:line.fundId, fundName:bankInboxFundName(line.fundId), incomeCategory:'Giving income', memberPk:line.giver && line.giver.memberPk || undefined });
         return Object.assign(base, { importType:'OTHER_INCOME', reviewStatus:'READY', skipImport:false, incomeCategory:line.category || 'Other income' });
       }
       return Object.assign(base, { importType:'EXPENSE', reviewStatus:'READY', skipImport:false, expenseCategory:line.category, ministryId:line.ministryId || undefined });
@@ -11325,12 +11344,12 @@
       // the answer counts at once: other lines from the same payee turn to Sure without waiting for the server
       remember.forEach(function(l){
         var key = bankInboxRuleKey(l.row.description || l.row.reference);
-        if(key.length >= 3) st.rules = st.rules.filter(function(r){ return r.matchKey !== key; }).concat([{ matchKey:key, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80) }]);
+        if(key.length >= 3) st.rules = st.rules.filter(function(r){ return r.matchKey !== key; }).concat([{ matchKey:key, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80), memberPk:l.giver && l.giver.memberPk || null, memberName:l.giver && l.giver.name || null }]);
       });
       st.rows = st.rows.filter(function(r){ return !gone[r.id]; });
       bankInboxFlights += 1; bankInboxNotify();
       return Promise.all(remember.map(function(l){
-        var body = { matchText:l.row.description || l.row.reference, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80) };
+        var body = { matchText:l.row.description || l.row.reference, kind:l.kind, category:l.fundId ? '' : l.category, fundId:l.fundId || '', label:String(l.row.description || l.row.reference || '').slice(0, 80), memberPk:l.giver && l.giver.memberPk || undefined };
         // Classic keeps its rules in this browser: write there too, so both portals remember the answer
         var local = loadStatementImportRules();
         statementImportRuleKeys(l.row).forEach(function(key){ local[key] = l.kind === 'INCOME' ? { kind:'income', fundId:l.fundId || '', fundName:l.fundId ? bankInboxFundName(l.fundId) : '', incomeCategory:l.fundId ? '' : l.category } : { kind:'expense', expenseCategory:l.category }; });
@@ -11341,7 +11360,7 @@
       }).then(function(result){
         var s = result && result.summary || {};
         var expenses = firstNumber([s.importedExpenseCount], 0), income = firstNumber([s.importedIncomeCount], 0) + firstNumber([s.importedOtherIncomeCount], 0), matched = firstNumber([s.matchedCount], 0);
-        ready.forEach(function(l){ delete st.picks[l.id]; delete st.always[l.id]; });
+        ready.forEach(function(l){ delete st.picks[l.id]; delete st.always[l.id]; delete st.givers[l.id]; });
         showToast([expenses ? formatCount(expenses) + ' expense' + (expenses === 1 ? '' : 's') + ' recorded' : '', income ? formatCount(income) + ' money-in line' + (income === 1 ? '' : 's') + ' recorded' : '', matched ? formatCount(matched) + ' matched to records already in the books' : ''].filter(Boolean).join(' · ') || 'Lines sorted.');
       }).catch(function(err){
         // not sent: the lines come back, with their answers
@@ -11361,11 +11380,20 @@
       else st.picks[id] = value.indexOf('fund:') === 0 ? { fundId:value.slice(5), category:'' } : { category:value.replace(/^cat:/, ''), fundId:'' };
       bankInboxNotify();
     }
+    var bankInboxGiverLine = null;
     function bankInboxAction(action, id, button){
       var st = bankInbox(); var view = bankInboxView();
       bankInboxHold();
       if(action === 'inbox-pick') return bankInboxPick(id, button.getAttribute('data-value'));
       if(action === 'inbox-always'){ st.always[id] = st.always[id] === false; return bankInboxNotify(); }
+      // "Who gave" on a giving line: press it to choose the person; press the person's name to take them off again
+      if(action === 'inbox-giver'){
+        var giverLine = view.lines.filter(function(l){ return l.id === id; })[0];
+        if(!giverLine) return;
+        if(giverLine.giver){ st.givers[id] = false; return bankInboxNotify(); }
+        bankInboxGiverLine = id; peoplePick = null;
+        return openActionModal('bankInboxGiver', { title:'Who gave', detail:[giverLine.row.description || giverLine.row.reference || 'Bank line', formatMoney(giverLine.income)].join(' · '), fields:betaActionConfig('bankInboxGiver').fields });
+      }
       if(action === 'inbox-send-unsure') return bankInboxSend(view.unsure.filter(function(l){ return l.picked || l.ready; }));
       if(action === 'inbox-send-sure') return bankInboxSend(view.sure);
       if(action === 'inbox-send-one') return bankInboxSend(view.lines.filter(function(l){ return l.id === id; }));
@@ -11805,6 +11833,13 @@
     }
 
     var liveActionHandlers = {
+      bankInboxGiver:function(payload){
+        var lineId = bankInboxGiverLine;
+        return findChurchMemberForLogin(requirePayload(payload, 'memberRef', 'Name, phone or member number')).then(function(person){
+          if(lineId){ bankInbox().givers[lineId] = { memberPk:person.memberPk, name:personName(person) }; bankInboxNotify(); }
+          return { message:personName(person) + ' chosen.', refresh:false };
+        });
+      },
       recordGiving:function(payload){
         var fundId = requirePayload(payload, 'fundId', 'Fund');
         var donorMode = String(payload.donorMode || 'ANONYMOUS').trim().toUpperCase();

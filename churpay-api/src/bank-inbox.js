@@ -79,26 +79,78 @@ export async function addFinanceCategory(db, churchId, { kind, group, name }, ac
 
 export async function listStatementRules(db, churchId) {
   return db.any(
-    `select match_key as "matchKey", kind, category, fund_id as "fundId", label, updated_at as "updatedAt"
-       from church_statement_rules where church_id = $1 order by updated_at desc`,
+    `select r.match_key as "matchKey", r.kind, r.category, r.fund_id as "fundId", r.label, r.updated_at as "updatedAt",
+            m.id as "memberPk", m.full_name as "memberName"
+       from church_statement_rules r
+       left join members m on m.id = r.member_pk and m.church_id = r.church_id and m.deleted_at is null
+      where r.church_id = $1 order by r.updated_at desc`,
     [churchId]
   );
 }
 
-export async function saveStatementRule(db, churchId, { matchText, kind, category, fundId, label }, actorId = null) {
+const nameWords = (text) => String(text || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+
+/**
+ * The one member a money-in bank line names, or null. A line names a member when it holds their member number, the
+ * last nine digits of their phone, or every word of their full name (two words or more). Two members named, or none:
+ * null, and a person chooses. `members` rows: { id, fullName, phone, memberId }.
+ */
+export function suggestGiver(text, members) {
+  const words = nameWords(text);
+  if (!words.length) return null;
+  const has = new Set(words);
+  const digits = String(text || "").replace(/\D+/g, "");
+  const found = new Map();
+  for (const m of Array.isArray(members) ? members : []) {
+    const number = nameWords(m.memberId).join("");
+    const phone = String(m.phone || "").replace(/\D+/g, "").slice(-9);
+    const name = nameWords(m.fullName).filter((w) => w.length >= 3);
+    const joined = words.join("");
+    let by = "";
+    if (number.length >= 5 && /\d/.test(number) && (has.has(number) || joined.includes(number))) by = "member number";
+    else if (phone.length === 9 && digits.includes(phone)) by = "phone number";
+    else if (name.length >= 2 && name.every((w) => has.has(w))) by = "name";
+    if (by) found.set(String(m.id), { memberPk: String(m.id), name: clean(m.fullName, 120), by });
+  }
+  return found.size === 1 ? [...found.values()][0] : null;
+}
+
+/** For the money-in lines waiting in the inbox: { rowId: { memberPk, name, by } } where the line names one member. */
+export async function suggestInboxGivers(db, churchId, rows) {
+  const incoming = (Array.isArray(rows) ? rows : []).filter((r) => Number(r.incomeAmount) > 0 && !(Number(r.expenseAmount) > 0));
+  if (!incoming.length) return {};
+  const members = await db.any(
+    `select id, full_name as "fullName", phone, member_id as "memberId" from members
+      where church_id = $1 and deleted_at is null and coalesce(account_type, 'PERSONAL') = 'PERSONAL' limit 50000`,
+    [churchId]
+  );
+  const out = {};
+  for (const r of incoming) {
+    const hit = suggestGiver(`${r.description || ""} ${r.reference || ""}`, members);
+    if (hit) out[r.id] = hit;
+  }
+  return out;
+}
+
+export async function saveStatementRule(db, churchId, { matchText, kind, category, fundId, label, memberPk }, actorId = null) {
   const matchKey = statementRuleKey(matchText);
   if (matchKey.length < 3) throw Object.assign(new Error("That bank text is too short to remember."), { statusCode: 400 });
   const cleanCategory = clean(category, 120);
   const cleanFund = /^[0-9a-f-]{36}$/i.test(String(fundId || "")) ? String(fundId) : null;
   if (!cleanCategory && !cleanFund) throw Object.assign(new Error("Choose a category to remember."), { statusCode: 400 });
+  // who gave, remembered with the bank text: only a person of this church, and only for giving to a fund
+  let giver = null;
+  if (cleanFund && kindOf(kind) === "INCOME" && /^[0-9a-f-]{36}$/i.test(String(memberPk || ""))) {
+    giver = (await db.oneOrNone("select id from members where id = $1 and church_id = $2 and deleted_at is null", [memberPk, churchId]))?.id || null;
+  }
   return db.one(
-    `insert into church_statement_rules (church_id, match_key, kind, category, fund_id, label, updated_by)
-     values ($1,$2,$3,$4,$5,$6,$7)
+    `insert into church_statement_rules (church_id, match_key, kind, category, fund_id, label, updated_by, member_pk)
+     values ($1,$2,$3,$4,$5,$6,$7,$8)
      on conflict (church_id, match_key) do update
        set kind = excluded.kind, category = excluded.category, fund_id = excluded.fund_id,
-           label = excluded.label, updated_by = excluded.updated_by, updated_at = now()
-     returning match_key as "matchKey", kind, category, fund_id as "fundId", label, updated_at as "updatedAt"`,
-    [churchId, matchKey, kindOf(kind), cleanCategory || null, cleanFund, clean(label, 80) || clean(matchText, 80), actorId]
+           label = excluded.label, updated_by = excluded.updated_by, member_pk = excluded.member_pk, updated_at = now()
+     returning match_key as "matchKey", kind, category, fund_id as "fundId", label, updated_at as "updatedAt", member_pk as "memberPk"`,
+    [churchId, matchKey, kindOf(kind), cleanCategory || null, cleanFund, clean(label, 80) || clean(matchText, 80), actorId, giver]
   );
 }
 

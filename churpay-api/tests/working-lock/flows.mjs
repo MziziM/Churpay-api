@@ -40,4 +40,19 @@ export const flows = [
       await call("admin", "GET", "/api/admin/finance/recurring-expenses");
     },
   },
+  {
+    // founder 2026-12-01: an EFT on the bank statement is linked to the member who gave, and shows on their record
+    name: "EFT on the statement: linked to the member who gave",
+    async run({ church, one }, call) {
+      const member = await one("select id::text from members where church_id = $1 and deleted_at is null and role = 'member' and coalesce(account_type, 'PERSONAL') = 'PERSONAL' order by created_at, id limit 1", [church.id]);
+      const fund = await one("select id::text from funds where church_id = $1 and coalesce(active, true) order by created_at, id limit 1", [church.id]);
+      if (!member || !fund) throw new Error("the test church needs a member and a fund");
+      const line = { date: "2026-11-20", description: "ACB CREDIT LOCK EFT TITHE", reference: "LOCKEFT1", incomeAmount: 432.1, expenseAmount: 0 };
+      await call("admin", "POST", "/api/admin/statement-inbox", { fileName: "Lock statement.csv", rows: [line] });
+      await call("admin", "GET", "/api/admin/statement-inbox");
+      const inboxId = await one("select id::text from statement_inbox_rows where church_id = $1 and reference = 'LOCKEFT1' limit 1", [church.id]);
+      await call("admin", "POST", "/api/admin/statement-imports", { fundId: fund, donationMode: "UNATTRIBUTED", fileName: "Bank inbox", rows: [{ ...line, inboxId, importType: "GIVING_INCOME", reviewStatus: "READY", skipImport: false, fundId: fund, incomeCategory: "Giving income", memberPk: member }] });
+      await call("admin", "GET", `/api/admin/people/${member}/record`);
+    },
+  },
 ];

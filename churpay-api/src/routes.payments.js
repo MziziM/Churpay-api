@@ -14,6 +14,7 @@ import {
   dismissInboxRows,
   listFinanceCategories,
   listInboxRows,
+  suggestInboxGivers,
   listStatementRules,
   markInboxLineHandled,
   saveStatementRule,
@@ -48081,6 +48082,17 @@ router.post(
           const rowBranchId = statementBranchIds.has(String(rawRow?.campusId || "").trim()) ? String(rawRow.campusId).trim() : null;
           const rowProjectId = typeof rawRow?.projectId === "string" ? rawRow.projectId.trim() : "";
           const rowProjectSlug = typeof rawRow?.projectSlug === "string" ? rawRow.projectSlug.trim().toLowerCase() : "";
+          // who gave this EFT, chosen in the Bank inbox: the gift is saved under that person, so it shows on their
+          // profile, their giving history and their 18A certificate (founder 2026-12-01)
+          const rowGiverId = typeof rawRow?.memberPk === "string" && UUID_REGEX.test(rawRow.memberPk.trim()) ? rawRow.memberPk.trim() : "";
+          const rowGiver = rowGiverId && importType === "GIVING_INCOME"
+            ? await t.oneOrNone(
+                `select id::text as id, full_name as "fullName", phone, email from members where id = $1 and church_id = $2 and deleted_at is null`,
+                [rowGiverId, churchId])
+            : null;
+          if (rowGiverId && importType === "GIVING_INCOME" && !rowGiver) {
+            throw Object.assign(new Error("The person chosen for a line is not in this church any more. Choose who gave again."), { statusCode: 422 });
+          }
           const expenseCategory =
             typeof rawRow?.expenseCategory === "string" && rawRow.expenseCategory.trim()
               ? rawRow.expenseCategory.trim().slice(0, 120)
@@ -48360,7 +48372,9 @@ router.post(
               skippedCount += 1;
               await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "ALREADY_POSTED", postedPaymentIntentId: existingIntent.id });
             } else {
-              const givingKey = `${date}|${incomeAmount.toFixed(2)}`;
+              // with nobody named, the same amount on the same day is taken as the same gift uploaded twice; two named
+              // people can each give R500 on the 25th, so a named gift is only a repeat of that person's own
+              const givingKey = `${date}|${incomeAmount.toFixed(2)}|${rowGiver?.id || ""}`;
               const alreadyImportedGiving = await t.one(
                 `
                 select count(*)::int as n
@@ -48371,16 +48385,20 @@ router.post(
                   and upper(coalesce(pi2.status,'')) in ('PAID','CONFIRMED')
                   and abs(coalesce(t2.church_net_amount, t2.amount, 0) - $3::numeric) < 0.005
                   and coalesce(pi2.service_date::date, t2.created_at::date) = $4::date
+                  and coalesce(pi2.metadata->>'memberId', '') = $5
+                  and ($5 = '' or coalesce(t2.reference, '') = $6)
                 `,
-                [churchId, ADMIN_STATEMENT_IMPORT_SOURCE, incomeAmount, date]
+                [churchId, ADMIN_STATEMENT_IMPORT_SOURCE, incomeAmount, date, rowGiver?.id || "", reference || ""]
               );
               if (Number(alreadyImportedGiving.n || 0) > (importedIncomeKeyCounts.get(givingKey) || 0)) {
                 skippedCount += 1;
                 await recordImportAuditRow({ importStatus: "DUPLICATE", auditSkipReason: "SAME_DAY_AMOUNT_ALREADY_IMPORTED" });
                 continue;
               }
-              const payerType = donationMode === "ANONYMOUS" ? "anonymous" : "unattributed";
-              const payerName = donationMode === "ANONYMOUS" ? null : "Unattributed statement income";
+              const payerType = rowGiver ? "member" : donationMode === "ANONYMOUS" ? "anonymous" : "unattributed";
+              const payerName = rowGiver ? rowGiver.fullName : donationMode === "ANONYMOUS" ? null : "Unattributed statement income";
+              const payerPhone = rowGiver?.phone || null;
+              const payerEmail = rowGiver?.email || null;
               const itemName = `${church.name} - ${rowFund.name} (Statement import)`
                 .normalize("NFKD")
                 .replace(/[^\x20-\x7E]/g, "")
@@ -48396,7 +48414,7 @@ router.post(
                   superadmin_cut_amount, superadmin_cut_pct, service_date, notes, source, metadata, updated_at
                 ) values (
                   $1,$2,$3,'ZAR','CONFIRMED','manual',
-                  $4,null,null,$5,'manual',$6,$7,
+                  $4,$12,$13,$5,'manual',$6,$7,
                   0,0,0,$3,
                   0,0,$8,$9,$10,$11::jsonb,now()
                 )
@@ -48414,12 +48432,15 @@ router.post(
                   note || null,
                   ADMIN_STATEMENT_IMPORT_SOURCE,
                   JSON.stringify({
+                    ...(rowGiver ? { memberId: rowGiver.id, giverLinkedBy: req.user?.id || null } : {}),
                     source: ADMIN_STATEMENT_IMPORT_SOURCE,
                     campusId: rowBranchId,
                     projectId: rowProject?.id || null,
                     projectSlug: rowProject?.slug || null,
                     projectTitle: rowProject?.title || null,
                   }),
+                  payerPhone,
+                  payerEmail,
                 ]
               );
               const tx = await t.one(
@@ -48434,7 +48455,7 @@ router.post(
                   $1,$2,$3,$4,
                   0,0,0,$4,
                   0,0,
-                  $5,null,null,$6,
+                  $5,$9,$10,$6,
                   $7,'manual','manual',null,$8,now()
                 )
                 returning id
@@ -48448,6 +48469,8 @@ router.post(
                   payerType,
                   reference || makeCashReference(),
                   rowProject?.id || null,
+                  payerPhone,
+                  payerEmail,
                 ]
               );
               importedIncomeCount += 1;
@@ -48666,7 +48689,9 @@ router.get("/admin/statement-inbox", ...bankInboxGuards, async (req, res) => {
       listFinanceCategories(db, churchId),
       listStatementRules(db, churchId),
     ]);
-    return res.json({ rows, categories, rules });
+    // an EFT that names one member (their member number, phone or full name): offered as who gave, for a person to confirm
+    const givers = await suggestInboxGivers(db, churchId, rows).catch((e) => { console.error("[statement-inbox] giver match failed", e?.message || e); return {}; });
+    return res.json({ rows, categories, rules, givers });
   } catch (err) {
     return bankInboxError(res, "admin/statement-inbox", err);
   }
