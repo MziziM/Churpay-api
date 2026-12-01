@@ -176,3 +176,11 @@ test("a notification is tried five times over about half an hour before it is gi
   assert.match(jobs, /parseIntEnv\("NOTIFICATION_OUTBOX_RETRY_BASE_MS", 60000\)/);
   assert.match(jobs, /const delayMs = outboxRetryDelayMs\(retryBaseMs, attemptCount\);/);
 });
+
+// Founder 2026-12-01, looking at the Pastor's month email: "the colors are old"
+test("the Pastor's month email uses the new look's colours, not the old coral", () => {
+  const src = read("src/pastor-month.js");
+  assert.doesNotMatch(src, /background:#E07A5F|color:#A84B34/i);
+  assert.match(src, /<div style="background:#09A895;border-radius:6px;height:12px;width:\$\{w\}%">/);
+  assert.match(src, /<div style="font-size:11px;color:#5B6360;margin-top:4px">\$\{esc\(sub\)\}<\/div>/);
+});
