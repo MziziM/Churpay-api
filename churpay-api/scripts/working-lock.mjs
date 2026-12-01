@@ -194,12 +194,19 @@ async function compare(bases, tokens, calls, { concurrency = 6, masked = false, 
       if (kind === "content" && !masked && unordered(soft(raw[0].text)) === unordered(soft(raw[1].text))) { tally.order += 1; kind = null; }
       if (kind === "content" && masked && maskedUnordered(raw[0].text) === maskedUnordered(raw[1].text)) { tally.order += 1; kind = null; }
       if (!kind && a.status >= 500 && b.status >= 500) bothFail.set(`${call.method} ${call.path}`, (bothFail.get(`${call.method} ${call.path}`) || new Set()).add(call.who));
+      // a page whose only difference is the tab icon it names: one item for all such pages, not one per page
+      if (kind === "content" && /html/.test(raw[0].type) && noIconTags(raw[0].text) === noIconTags(raw[1].text)) {
+        found.push({ who: "pages", method: "PAGES", address: "tab-icon", url: call.url, kind: "content", was: b.status, now: a.status });
+        kind = null;
+      }
       if (kind) keep(call, raw);
       if (kind) found.push({ who: call.who, method: call.method, address: call.path, url: call.url, kind: a.status >= 500 && b.status < 500 ? "failing" : kind, was: b.status, now: a.status });
     }
   }));
   return found;
 }
+
+const noIconTags = (html) => String(html).replace(/<link[^>]+rel="(?:icon|shortcut icon|apple-touch-icon)"[^>]*>\s*/g, "");
 
 /** The two answers of a difference, kept side by side so a person can see what changed. */
 let kept = 0;
