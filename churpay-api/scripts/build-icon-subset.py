@@ -103,8 +103,22 @@ def main():
     sub = subset.Subsetter(options)
     sub.populate(unicodes=points)
     sub.subset(font)
+    # Each icon stays where the full font draws it. The full font's glyphs carry a left edge of 0 in their headers
+    # although the drawing starts further in; saving recalculates the headers, and a browser then pulls every icon
+    # left by that distance (found 2026-12-01: the close cross sat 3.6 px left of centre, the worst icon 5.8 px).
+    # Setting each glyph's side bearing to its real left edge keeps the drawing where it was.
+    glyf, hmtx = font["glyf"], font["hmtx"]
+    for name in font.getGlyphOrder():
+        glyph = glyf[name]
+        if glyph.numberOfContours:
+            glyph.recalcBounds(glyf)
+            hmtx[name] = (hmtx[name][0], glyph.xMin)
     font.flavor = "woff2"
     font.save(OUT)
+    check = TTFont(OUT)
+    moved = [n for n in check.getGlyphOrder() if check["glyf"][n].numberOfContours and check["hmtx"][n][1] != check["glyf"][n].xMin]
+    if moved:
+        sys.exit(f"{len(moved)} icons would be drawn out of place (first: {moved[0]}): nothing should ship")
 
     lo, hi = min(known.values()), max(known.values())
     # The vendor's own rule for the full font is held to the icon characters, so a space or a letter inside an icon

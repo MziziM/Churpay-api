@@ -84,3 +84,12 @@ test("on a phone a wide table scrolls in its own box and the calendar keeps to t
   assert.match(css, /\.cal-days\{display:grid;grid-template-columns:repeat\(7,minmax\(0,1fr\)\)/);
   assert.equal(size("public/assets/fonts/Figtree-Variable.woff2"), size("../churpay-site/public/assets/fonts/Figtree-Variable.woff2"), "the website carries the same real Figtree");
 });
+
+// Found 2026-12-01 (founder: "the x is still not in centre for closing"): the small icon font drew every icon too far
+// left, the close cross by 3.6 px and the worst icon by 5.8 px, because saving it recalculated each glyph's left edge
+// without moving its side bearing to match. The build now sets the two equal and refuses to finish if any differ.
+test("the small icon font keeps every icon where the full font draws it", () => {
+  const build = read("scripts/build-icon-subset.py");
+  assert.match(build, /glyph\.recalcBounds\(glyf\)\s+hmtx\[name\] = \(hmtx\[name\]\[0\], glyph\.xMin\)/);
+  assert.match(build, /icons would be drawn out of place/);
+});
