@@ -52532,7 +52532,8 @@ router.get(
         order by
           case upper(p.status) when 'ACTIVE' then 0 when 'FULFILLED' then 1 else 2 end,
           p.target_date asc nulls last,
-          p.created_at desc
+          p.created_at desc,
+          p.id
         limit $${paramIndex} offset $${paramIndex + 1}
         `,
         [...params.slice(0, paramIndex - 1), limit, offset]
