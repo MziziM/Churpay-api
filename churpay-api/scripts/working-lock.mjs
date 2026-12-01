@@ -327,7 +327,15 @@ async function main() {
           for (const key of new Set([...b.keys(), ...a.keys()])) {
             let ch = screenChanges(b.get(key), a.get(key));
             if (OWN_LOG_SCREEN.test(key)) ch = ch.filter((line) => !line.startsWith("words changed")); // the owner's error list shows this run's own errors
-            if (ch.length) out.set(key, ch);
+            if (ch.length) {
+              out.set(key, ch);
+              // both versions of the screen's words, side by side, for a person to read
+              const dir = path.join(OUT_DIR, "differences");
+              fs.mkdirSync(dir, { recursive: true });
+              const name = "screen-" + key.replace(/[^a-zA-Z0-9]+/g, "-");
+              fs.writeFileSync(path.join(dir, `${name}.live.txt`), `${(b.get(key)?.log || []).join("\n")}\n----\n${b.get(key)?.text || ""}`);
+              fs.writeFileSync(path.join(dir, `${name}.new.txt`), `${(a.get(key)?.log || []).join("\n")}\n----\n${a.get(key)?.text || ""}`);
+            }
           }
           return { out, count: a.size };
         };

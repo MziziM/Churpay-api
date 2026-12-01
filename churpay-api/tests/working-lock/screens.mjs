@@ -78,7 +78,16 @@ async function shot(p) {
     if (!still) break;
     await p.waitForTimeout(1000);
   }
-  const s = await p.evaluate(SNAP).catch((err) => ({ text: "", bad: ["page did not answer: " + String(err.message).slice(0, 80)], sideways: false, open: 0 }));
+  // read the screen until two looks 600 ms apart agree (a block that draws late carries no "Loading" line)
+  const look = () => p.evaluate(SNAP).catch((err) => ({ text: "", bad: ["page did not answer: " + String(err.message).slice(0, 80)], sideways: false, open: 0 }));
+  let s = await look();
+  for (let i = 0; i < 6; i++) {
+    await p.waitForTimeout(600);
+    const next = await look();
+    const same = next.text === s.text;
+    s = next;
+    if (same) break;
+  }
   s.text = s.text.split(p._host).join("<here>"); // each copy shows its own address in links
   const log = [...new Set(p._log)].sort();
   p._log.length = 0;
