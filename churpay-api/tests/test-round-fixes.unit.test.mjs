@@ -216,3 +216,12 @@ test("an icon a page names sits where the live web server passes it on", () => {
     }
   }
 });
+
+// Founder 2026-12-01: "x for closing is not aligned portal"
+test("the church portal's Notifications header keeps to the list's edges, and a button put away stays away", () => {
+  const css = read("public/admin/beta-sunset.css");
+  assert.match(css, /body \.beta-modal\.beta-form-modal\.notif-modal > \.beta-form-modal__head\{padding-left:20px!important;padding-right:20px!important\}/);
+  assert.match(css, /\.notif-modal \.notif-body\{padding:18px 20px 22px!important/);
+  assert.match(css, /\.notif-tools \[hidden\]\{display:none!important\}/);
+  assert.match(read("public/admin/beta.html"), /<button id="notificationDigestBack" class="btn ghost" type="button" hidden>All notifications<\/button><button id="notificationDigestPage" class="btn ghost" type="button" hidden><\/button>/);
+});

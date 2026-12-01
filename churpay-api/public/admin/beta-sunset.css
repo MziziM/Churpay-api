@@ -210,6 +210,12 @@ body.sunset .panel > [data-sunset-head]{display:none!important}
 .notif-backdrop[hidden]{display:none!important}
 /* the owner window's inside: paper ground, the button on the right, the list in a white card with a hairline */
 body .beta-modal.beta-form-modal.notif-modal .notif-body{padding:18px 20px 22px!important;background:var(--page)!important;display:block!important;border-radius:0 0 24px 24px}
+/* founder 2026-12-01, on the portal's Notifications: "x for closing is not aligned". The header was inset 22px and the
+   list 20px, so the close button sat 2px left of Mark all read and the title 2px right of the card. */
+body .beta-modal.beta-form-modal.notif-modal > .beta-form-modal__head{padding-left:20px!important;padding-right:20px!important}
+/* a button the window has put away stays away: "All notifications" and an empty page button were showing beside
+   Mark all read, because a button's own display rule beat the hidden mark */
+.notif-tools [hidden]{display:none!important}
 .notif-tools{display:flex;justify-content:flex-end;gap:8px;margin:0 0 14px}
 .notif-tools.is-detail{justify-content:space-between}
 .notif-body .rows>div>.beta-row-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
