@@ -157,6 +157,9 @@ body .beta-modal.beta-form-modal input[type=checkbox]{width:18px!important;heigh
    churches, Notifications, Templates, Commission, Regions) inside in the new look, as the pages behind them (founder
    2026-11-12: "the modals still have old ui/ux"): the paper ground with room around it, white cards with a hairline and
    22px corners, rows on hairlines; no grey boxes inside grey boxes, nothing touching the window's edge */
+/* a wide window's header keeps to the same edges as what is under it: the close button sat 2px left of the buttons
+   and cards below (founder 2026-12-01, on Notifications: "align close button") */
+body .beta-modal.beta-form-modal.sales-crm-wide > .beta-form-modal__head{padding-left:20px!important;padding-right:20px!important}
 body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body{background:var(--paper,#F4F5F3)!important;padding:16px 20px 20px!important;display:flex!important;flex-direction:column!important;gap:14px!important}
 body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body > *{margin:0!important}
 body .beta-modal.beta-form-modal.sales-crm-wide .sales-crm-modal-body .sunset-overview{display:flex!important;flex-direction:column!important;gap:14px!important;margin:0!important}

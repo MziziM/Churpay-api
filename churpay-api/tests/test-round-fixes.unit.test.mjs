@@ -184,3 +184,10 @@ test("the Pastor's month email uses the new look's colours, not the old coral", 
   assert.match(src, /<div style="background:#09A895;border-radius:6px;height:12px;width:\$\{w\}%">/);
   assert.match(src, /<div style="font-size:11px;color:#5B6360;margin-top:4px">\$\{esc\(sub\)\}<\/div>/);
 });
+
+// Founder 2026-12-01, on the owner's Notifications window: "align close button"
+test("a wide owner window's header keeps to the same edges as the content under it", () => {
+  const css = read("public/assets/newlook/forms.css");
+  assert.match(css, /body \.beta-modal\.beta-form-modal\.sales-crm-wide > \.beta-form-modal__head\{padding-left:20px!important;padding-right:20px!important\}/);
+  assert.match(css, /\.sales-crm-wide \.sales-crm-modal-body\{[^}]*padding:16px 20px 20px!important/);
+});
