@@ -45,7 +45,7 @@ test("the server keeps the inbox, categories and rules, and posting clears the i
   }
   assert.match(routes, /const bankInboxGuards = \[requireStaff, requireAdminPortalTabsAny\("dashboard", "transactions", "statements"\), requireAdvancedFinanceFeature, requireWholeChurchStaff\];/);
   // a line leaves the inbox once it is in the books or needs nothing more
-  assert.match(routes, /if \(importStatus !== "SKIPPED" \|\| \["PAYSTACK_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"\]\.includes\(String\(auditSkipReason \|\| ""\)\.toUpperCase\(\)\)\) \{\n\s*await markInboxLineHandled/);
+  assert.match(routes, /if \(importStatus !== "SKIPPED" \|\| \["PAYSTACK_SETTLEMENT", "CARD_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"\]\.includes\(String\(auditSkipReason \|\| ""\)\.toUpperCase\(\)\)\) \{\n\s*await markInboxLineHandled/);
   const migration = await read("../migrations/20260924_1100__bank_inbox.sql");
   for (const table of ["church_finance_categories", "church_statement_rules", "statement_inbox_rows"]) assert.match(migration, new RegExp(`create table if not exists ${table}`));
 });

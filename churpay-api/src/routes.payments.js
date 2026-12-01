@@ -14418,11 +14418,11 @@ async function loadAdminStatementData({
         count(*) filter (where import_status = 'CLEARED')::int as "clearedCount",
         count(*) filter (
           where import_status = 'SKIPPED'
-            and coalesce(skip_reason,'') not in ('PAYSTACK_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
+            and coalesce(skip_reason,'') not in ('PAYSTACK_SETTLEMENT','CARD_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
         )::int as "needsActionCount",
         count(*) filter (
           where import_status = 'SKIPPED'
-            and coalesce(skip_reason,'') in ('PAYSTACK_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
+            and coalesce(skip_reason,'') in ('PAYSTACK_SETTLEMENT','CARD_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
         )::int as "safeSkippedCount",
         coalesce(sum(case when import_status = 'POSTED' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "postedTotal",
         coalesce(sum(case when import_status = 'MATCH_PENDING' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "matchPendingTotal",
@@ -14432,7 +14432,7 @@ async function loadAdminStatementData({
         coalesce(sum(case when import_status <> 'POSTED' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "notPostedTotal",
         coalesce(sum(case
           when import_status = 'SKIPPED'
-            and coalesce(skip_reason,'') not in ('PAYSTACK_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
+            and coalesce(skip_reason,'') not in ('PAYSTACK_SETTLEMENT','CARD_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
           then greatest(income_amount, expense_amount)
           else 0
         end),0)::numeric(12,2) as "needsActionTotal"
@@ -14440,7 +14440,7 @@ async function loadAdminStatementData({
         coalesce(sum(case when import_status = 'DUPLICATE' then greatest(income_amount, expense_amount) else 0 end),0)::numeric(12,2) as "duplicateTotal",
         coalesce(sum(case
           when import_status = 'SKIPPED'
-            and coalesce(skip_reason,'') in ('PAYSTACK_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
+            and coalesce(skip_reason,'') in ('PAYSTACK_SETTLEMENT','CARD_SETTLEMENT','ALREADY_POSTED','DUPLICATE')
           then greatest(income_amount, expense_amount)
           else 0
         end),0)::numeric(12,2) as "safeSkippedTotal"
@@ -48012,6 +48012,7 @@ router.post(
         const skipImport =
           rawRow?.skipImport === true ||
           skipReason === "PAYSTACK_SETTLEMENT" ||
+          skipReason === "CARD_SETTLEMENT" ||
           reviewStatus !== "READY" ||
           !STATEMENT_IMPORT_READY_TYPES.has(importType);
         return !skipImport && importType === "GIVING_INCOME" && toCurrencyNumber(rawRow?.incomeAmount) > 0;
@@ -48074,6 +48075,7 @@ router.post(
           const skipImport =
             rawRow?.skipImport === true ||
             skipReason === "PAYSTACK_SETTLEMENT" ||
+            skipReason === "CARD_SETTLEMENT" ||
             reviewStatus !== "READY" ||
             !STATEMENT_IMPORT_READY_TYPES.has(importType);
           const rowFundId = typeof rawRow?.fundId === "string" && UUID_REGEX.test(rawRow.fundId.trim()) ? rawRow.fundId.trim() : "";
@@ -48198,7 +48200,7 @@ router.post(
             );
             auditRowIds.push(auditRow.id);
             // the Bank inbox line is done once it is in the books or needs nothing more (settlement, duplicate)
-            if (importStatus !== "SKIPPED" || ["PAYSTACK_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"].includes(String(auditSkipReason || "").toUpperCase())) {
+            if (importStatus !== "SKIPPED" || ["PAYSTACK_SETTLEMENT", "CARD_SETTLEMENT", "ALREADY_POSTED", "DUPLICATE"].includes(String(auditSkipReason || "").toUpperCase())) {
               await markInboxLineHandled(t, churchId, { date, reference, description, incomeAmount, expenseAmount }, rawRow?.inboxId);
             }
             return auditRow;

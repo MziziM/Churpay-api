@@ -1,0 +1,8 @@
+[
+  {
+    "at": "2026-12-01T18:00:00+02:00",
+    "title": "Card machine payouts on your bank statement",
+    "body": "When you upload a statement, a card machine payout is now recognised by itself and left out of money in. Its gifts are already counted.",
+    "audience": "ALL"
+  }
+]

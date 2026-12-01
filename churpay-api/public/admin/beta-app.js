@@ -10916,6 +10916,24 @@
       var text = normalizeStatementMatchText([row && row.description, row && row.reference].filter(Boolean).join(' '));
       return !!text && /\b(paystack|pay stack|settlement|churpay pty ltd|churpay pty|churpay)\b|(?:^|\b)pstk[\s_-]*\d+/i.test(text);
     }
+    // A WAPPoint card machine payout on the bank statement (founder 2026-12-01: "uploaded statement doesnt connect
+    // waapoint payments automatically"). The card gifts are already in giving, so the bank line is not money in a
+    // second time. It is recognised by what Churpay knows for certain, not by the bank's wording: the exact amount
+    // WAPPoint paid, on a line dated from the day before the payout to a week after it, or with WAPPoint's name on it.
+    function betaStatementCardPayout(row){
+      var income = parseMoneyInput(row && row.incomeAmount);
+      if(!(income > 0)) return null;
+      var paid = arrayOf(live.payouts && live.payouts.payouts).filter(function(p){ return p && p.provider === 'WAPPoint' && Math.abs(Number(p.netToChurchAmount || 0) - income) < 0.005; });
+      if(!paid.length) return null;
+      var text = normalizeStatementMatchText([row && row.description, row && row.reference].filter(Boolean).join(' '));
+      var named = /\b(wappoint|wap point|mobilecash|mobile cash)\b/.test(text);
+      var at = Date.parse(String(row && row.date || '').slice(0, 10));
+      return paid.filter(function(p){
+        var on = Date.parse(String(p.settlementDate || '').slice(0, 10));
+        var days = isFinite(at) && isFinite(on) ? Math.round((at - on) / 86400000) : null;
+        return days === null ? named : (days >= -1 && days <= 7) || named;
+      })[0] || null;
+    }
     function betaStatementIncomeCategory(row){
       var text = normalizeStatementMatchText([row && row.description, row && row.reference].filter(Boolean).join(' '));
       if(/\b(refund|reversal|reversed|chargeback)\b/.test(text)) return 'Refund received';
@@ -11000,6 +11018,7 @@
     function statementImportSkipLabel(reason){
       var key = String(reason || '').trim().toUpperCase();
       if(key === 'PAYSTACK_SETTLEMENT') return 'Paystack settlement already recorded';
+      if(key === 'CARD_SETTLEMENT') return 'WAPPoint payout already recorded';
       if(key === 'ALREADY_POSTED' || key === 'DUPLICATE') return 'Already posted';
       if(key === 'TRANSFER') return 'Transfer skipped';
       if(key === 'UNMATCHED_INCOME') return 'Needs income category';
@@ -11010,7 +11029,7 @@
     }
     function isProtectedStatementSkip(row){
       var key = String(row && (row.skipReason || row.importType) || '').trim().toUpperCase();
-      return key === 'PAYSTACK_SETTLEMENT' || key === 'ALREADY_POSTED' || key === 'DUPLICATE';
+      return key === 'PAYSTACK_SETTLEMENT' || key === 'CARD_SETTLEMENT' || key === 'ALREADY_POSTED' || key === 'DUPLICATE';
     }
     function summarizeAnnotatedStatementRows(rows){
       var summary = { readyIncomeCount:0, readyIncomeTotal:0, readyExpenseCount:0, readyExpenseTotal:0, skippedCount:0, protectedCount:0, protectedIncomeTotal:0, protectedExpenseTotal:0, needsActionCount:0, needsActionIncomeTotal:0, needsActionExpenseTotal:0, reasons:{} };
@@ -11112,6 +11131,7 @@
           sourceLine:row.sourceLine
         };
         if(income > 0 && expense > 0) return Object.assign(base, { importType:'NEEDS_REVIEW', reviewStatus:'SKIPPED', skipImport:true, skipReason:'MIXED_AMOUNTS' });
+        if(income > 0 && betaStatementCardPayout(row)) return Object.assign(base, { importType:'CARD_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:'CARD_SETTLEMENT' });
         if(income > 0 && betaStatementIsPaystackSettlement(row)) return Object.assign(base, { importType:'PAYSTACK_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:'PAYSTACK_SETTLEMENT' });
         if(income > 0){
           var fund = betaStatementFundFromText(row);
@@ -11224,7 +11244,8 @@
       var base = annotateBetaStatementRows([{ date:row.date, description:row.description, reference:row.reference, incomeAmount:income, expenseAmount:expense }])[0] || {};
       var line = { id:row.id, row:row, income:income, expense:expense, kind:income > 0 ? 'INCOME' : 'EXPENSE', sure:false, why:'', category:'', fundId:'', skipOnly:false, mixed:income > 0 && expense > 0 };
       var rule = line.mixed ? null : bankInboxRuleFor(row);
-      if(base.skipReason === 'PAYSTACK_SETTLEMENT'){ line.sure = true; line.skipOnly = true; line.why = 'Paystack payout · already in your giving'; }
+      if(base.skipReason === 'CARD_SETTLEMENT'){ line.sure = true; line.skipOnly = true; line.skipReason = 'CARD_SETTLEMENT'; line.why = 'WAPPoint payout · already in your giving'; }
+      else if(base.skipReason === 'PAYSTACK_SETTLEMENT'){ line.sure = true; line.skipOnly = true; line.why = 'Paystack payout · already in your giving'; }
       else if(rule){ line.sure = true; line.category = rule.category || ''; line.fundId = rule.fundId || ''; line.why = 'Remembered ' + (rule.label ? '“' + rule.label + '”' : 'from an earlier answer'); }
       else if(line.kind === 'INCOME'){ line.fundId = base.fundId || ''; line.why = base.fundId ? 'Looks like giving to ' + (base.fundName || 'a fund') : 'Money in · choose a fund or a category'; }
       else { line.category = bankInboxGuessExpense(row, base.expenseCategory); line.why = line.category ? 'Churpay’s guess' : 'Churpay is not sure'; }
@@ -11289,7 +11310,7 @@
     function bankInboxPostRow(line){
       var r = line.row;
       var base = { inboxId:line.id, date:r.date, description:r.description || '', reference:r.reference || '', incomeAmount:line.income, expenseAmount:line.expense, campusId:line.campusId || undefined };
-      if(line.skipOnly) return Object.assign(base, { importType:'PAYSTACK_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:'PAYSTACK_SETTLEMENT' });
+      if(line.skipOnly) return Object.assign(base, { importType:line.skipReason || 'PAYSTACK_SETTLEMENT', reviewStatus:'SKIPPED', skipImport:true, skipReason:line.skipReason || 'PAYSTACK_SETTLEMENT' });
       if(line.kind === 'INCOME'){
         if(line.fundId) return Object.assign(base, { importType:'GIVING_INCOME', reviewStatus:'READY', skipImport:false, fundId:line.fundId, fundName:bankInboxFundName(line.fundId), incomeCategory:'Giving income', memberPk:line.giver && line.giver.memberPk || undefined });
         return Object.assign(base, { importType:'OTHER_INCOME', reviewStatus:'READY', skipImport:false, incomeCategory:line.category || 'Other income' });
