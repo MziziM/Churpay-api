@@ -165,3 +165,14 @@ test("the web give page and the giving-link page ask for the email; neither call
   assert.match(link, /<span>Email<\/span>\s+<input id="payerEmail" type="email" autocomplete="email" placeholder="your@email\.com" required \/>/);
   assert.doesNotMatch(link, /Email optional/);
 });
+
+// 2026-12-01: Expo answered 503 for under a minute; three tries inside 45 seconds gave one push up for good
+test("a notification is tried five times over about half an hour before it is given up", async () => {
+  const { outboxRetryDelayMs } = await import("../src/notification-jobs.js");
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map((n) => outboxRetryDelayMs(60000, n) / 60000), [1, 3, 9, 18, 18, 18]);
+  assert.equal(outboxRetryDelayMs(60000, 0), 60000);
+  const jobs = read("src/notification-jobs.js");
+  assert.match(jobs, /parseIntEnv\("NOTIFICATION_OUTBOX_MAX_RETRIES", 5\)/);
+  assert.match(jobs, /parseIntEnv\("NOTIFICATION_OUTBOX_RETRY_BASE_MS", 60000\)/);
+  assert.match(jobs, /const delayMs = outboxRetryDelayMs\(retryBaseMs, attemptCount\);/);
+});

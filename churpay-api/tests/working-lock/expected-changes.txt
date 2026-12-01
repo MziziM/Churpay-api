@@ -7,15 +7,3 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
-
-# finding 4: a giving link that cannot take a gift says so and shows no pay form
-* SCREEN public/giving-link-bad@1440
-* SCREEN public/giving-link-bad@390
-* GET /l/:token                                   # the giving-link page itself (it says so when a link cannot take a gift; email is asked for)
-# founder 2026-11-28: the web give page asks for the email, it is not optional
-* SCREEN public/give@1440
-* SCREEN public/give@390
-* SCREEN public/give-bad-code@1440
-* SCREEN public/give-bad-code@390
-* GET /give                                       # the give page itself (email asked for)
-* GET /g/:joinCode

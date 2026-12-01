@@ -1574,10 +1574,18 @@ async function recordDeliveryEvent({
   }
 }
 
+/** The wait before the next try: 1, 3, 9 then 18 times the base (1, 3, 9 and 18 minutes at the default). */
+export function outboxRetryDelayMs(baseMs, attemptCount) {
+  const steps = [1, 3, 9, 18];
+  return baseMs * steps[Math.min(steps.length, Math.max(1, Math.trunc(Number(attemptCount) || 1))) - 1];
+}
+
 export async function runNotificationOutboxBatch() {
-  const maxRetries = Math.max(1, Math.trunc(parseIntEnv("NOTIFICATION_OUTBOX_MAX_RETRIES", 3)));
+  // Five tries over about half an hour (was three tries inside 45 seconds): a short outage at Expo or Twilio used to
+  // lose the notification for good (2026-12-01: Expo answered 503 for under a minute and one push was given up).
+  const maxRetries = Math.max(1, Math.trunc(parseIntEnv("NOTIFICATION_OUTBOX_MAX_RETRIES", 5)));
   const batchSize = Math.max(1, Math.trunc(parseIntEnv("NOTIFICATION_OUTBOX_BATCH_SIZE", 50)));
-  const retryBaseMs = Math.max(1000, Math.trunc(parseIntEnv("NOTIFICATION_OUTBOX_RETRY_BASE_MS", 15000)));
+  const retryBaseMs = Math.max(1000, Math.trunc(parseIntEnv("NOTIFICATION_OUTBOX_RETRY_BASE_MS", 60000)));
   const channels = ["IN_APP", "WHATSAPP"];
 
   let rows = [];
@@ -1803,7 +1811,7 @@ export async function runNotificationOutboxBatch() {
       const statusCode = Number(err?.statusCode || err?.status || 0);
       const terminalClientError = Number.isFinite(statusCode) && statusCode >= 400 && statusCode < 500;
       const nextStatus = terminalClientError || attemptCount >= maxRetries ? "FAILED" : "RETRY";
-      const delayMs = retryBaseMs * Math.max(1, attemptCount);
+      const delayMs = outboxRetryDelayMs(retryBaseMs, attemptCount);
       const errorMessage = truncate(err?.message || err, 1000);
       await db.none(
         `
