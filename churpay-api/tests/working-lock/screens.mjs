@@ -35,6 +35,8 @@ const SNAP = () => {
   return {
     text,
     bad: [...new Set(text.match(/undefined|NaN|Invalid Date|\[object Object\]|Internal server error/g) || [])],
+    // still drawing: a "Loading" line or a grey placeholder block is on screen
+    loading: /Loading|One moment/.test(text) || Array.from(panel.querySelectorAll('[class*="skel"]')).some(vis),
     sideways: document.documentElement.scrollWidth > window.innerWidth + 1,
     open: Array.from(document.querySelectorAll(".beta-modal-backdrop, [role=dialog]")).filter(vis).length,
   };
@@ -70,6 +72,12 @@ async function settle(p, least = 500) {
 }
 
 async function shot(p) {
+  // a part that loads late (a list drawn after the page) gets up to six more seconds before the screen is read
+  for (let i = 0; i < 6; i++) {
+    const still = await p.evaluate(SNAP).then((x) => x.loading).catch(() => false);
+    if (!still) break;
+    await p.waitForTimeout(1000);
+  }
   const s = await p.evaluate(SNAP).catch((err) => ({ text: "", bad: ["page did not answer: " + String(err.message).slice(0, 80)], sideways: false, open: 0 }));
   s.text = s.text.split(p._host).join("<here>"); // each copy shows its own address in links
   const log = [...new Set(p._log)].sort();

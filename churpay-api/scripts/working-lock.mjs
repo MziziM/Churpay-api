@@ -157,7 +157,8 @@ class Pair {
 
 const tally = { calls: 0, ok: 0, moves: 0, flaky: 0, own: 0, order: 0 };
 // lists that are the test run's own log: their fields are compared, not their content
-const OWN_LOG_SCREEN = /^owner\/9\/8-tab-3@/;
+// the owner's Admin tab lists and counts errors and requests, and the run's own are among them
+const OWN_LOG_SCREEN = /^owner\/9\//;
 const OWN_LOG = /\/app-errors$|\/audit-logs$/;
 const soft = (text) => text
   .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?/g, (m) => (Date.parse(m) >= started - 60000 ? "<now>" : m))
