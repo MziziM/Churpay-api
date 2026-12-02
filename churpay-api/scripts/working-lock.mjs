@@ -11,7 +11,9 @@
 // A difference passes only when tests/working-lock/expected-changes.txt names it. A pass on a clean commit writes
 // .working-lock/pass, which scripts/deploy-prod-from-mac.sh asks for.
 //
-//   node scripts/working-lock.mjs            the whole check (about ten minutes)
+//   node scripts/working-lock.mjs            the whole check; the screen walk only when a file that draws a screen
+//                                            changed (founder 2026-12-02: "do 3"), about 2 minutes without it
+//   node scripts/working-lock.mjs --screens  the screen walk even when no screen file changed
 //   node scripts/working-lock.mjs --quick    no screens, no saves: a first look while working (never unlocks a deploy)
 //
 // Only ever touches databases it made itself (churpay_lock_*), on this Mac. Nothing reaches the internet.
@@ -35,6 +37,10 @@ const pg = require("pg");
 const jwt = require("jsonwebtoken");
 
 const QUICK = process.argv.includes("--quick");
+const FORCE_SCREENS = process.argv.includes("--screens");
+// Files that cannot change what a screen draws: the API's own code (not the file that serves the portal pages and
+// stamps their assets), database changes, tests and scripts. Anything else changed means the screens are walked.
+const SERVER_ONLY = /^(src\/(?!index\.js$|portal-asset-stamp)[^/].*|migrations\/.*|tests\/.*|scripts\/.*|package-lock\.json)$/;
 const LIVE_REF = process.env.LOCK_BEFORE_REF || "origin/codex/release-2026-09-01-anchor-giving-beta";
 const SOURCE_DB = process.env.LOCK_SOURCE_DB || "postgresql://localhost:5432/churpay_test";
 const OUT_DIR = path.join(apiDir, ".working-lock");
@@ -239,6 +245,14 @@ async function main() {
   if (!beforeSha) stop(`cannot find ${LIVE_REF}`);
   const dirty = run("git", ["-C", apiDir, "status", "--porcelain", "--untracked-files=no", "--", "."]).stdout.trim();
   say(`Working lock: live ${beforeSha.slice(0, 8)}  against  ${headSha.slice(0, 8)}${dirty ? " + unsaved changes" : ""}${QUICK ? "  (quick)" : ""}`);
+  // every file that differs from live, committed or not, named from churpay-api/
+  const changedFiles = [...new Set([
+    ...run("git", ["-C", apiDir, "diff", "--name-only", "--relative", beforeSha, "--", "."]).stdout.split("\n"),
+    ...run("git", ["-C", apiDir, "ls-files", "--others", "--exclude-standard", "--", "."]).stdout.split("\n"),
+  ].map((f) => f.trim()).filter(Boolean))];
+  const screenFiles = changedFiles.filter((f) => !SERVER_ONLY.test(f));
+  const walkScreens = FORCE_SCREENS || screenFiles.length > 0;
+  if (!QUICK) say(walkScreens ? `  screens will be walked: ${FORCE_SCREENS ? "asked for" : screenFiles.slice(0, 4).join(", ") + (screenFiles.length > 4 ? ` and ${screenFiles.length - 4} more` : "")}` : "  no file that draws a screen changed: the screen walk is skipped");
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "churpay-lock-"));
   const names = { before: `churpay_lock_${process.pid}_before`, after: `churpay_lock_${process.pid}_after` };
@@ -322,8 +336,8 @@ async function main() {
     say(`  1. reads: ${reads.length} asked of each, ${differences.length} differ · ${mins()}`);
 
     // 2. every screen
-    let screens = "not run (quick)";
-    if (!QUICK) {
+    let screens = QUICK ? "not run (quick)" : "skipped: no file that draws a screen changed";
+    if (!QUICK && walkScreens) {
       const chromium = findBrowser(apiDir);
       if (!chromium) screens = "NOT RUN: no browser driver on this Mac (set PR_ROOT)";
       else {
@@ -427,7 +441,7 @@ async function main() {
     report.push("", `Failing on the live code and the new code alike (not caused by this change): ${bothFail.size}`, ...[...bothFail].slice(0, 60).map(([k, v]) => `  ${k}  [${[...v].join(", ")}]`));
 
     const pass = !bad.length && !verdict.stale.length;
-    const screensOk = screens.includes("screens,") || !run("git", ["-C", apiDir, "diff", "--name-only", beforeSha, "HEAD", "--", "public"]).stdout.trim();
+    const screensOk = screens.includes("screens,") || !walkScreens;
     fs.mkdirSync(OUT_DIR, { recursive: true });
     fs.rmSync(path.join(OUT_DIR, "pass"), { force: true });
     let unlocked = false;

@@ -82,3 +82,16 @@ test("child check-in always saves a yes or no for 'came alone', and still saves 
   assert.doesNotMatch(payments, /\n\s+householdChildId && !droppedOffByMemberPk && toBoolean\(req\.body\?\.cameAlone\) === true,/);
   assert.ok(flows.some((f) => /child check-in/.test(f.name)), "the working lock makes the real save");
 });
+
+// Founder 2026-12-02: "do 3". The screen walk (about 5 minutes) runs only when a file that can change a screen differs
+// from live; the reads, the saves and the lists after the saves always run, and the pass still unlocks a deploy.
+test("the screen walk is skipped only when every changed file is server-only", () => {
+  const lock = read("../scripts/working-lock.mjs");
+  const src = lock.match(/const SERVER_ONLY = (\/.*\/);/)[1];
+  const serverOnly = new RegExp(src.slice(1, -1));
+  for (const f of ["src/routes.payments.js", "src/payment-notification-email.js", "migrations/20261201_0900__x.sql", "tests/a.unit.test.mjs", "scripts/ops/x.mjs", "package-lock.json"]) assert.ok(serverOnly.test(f), f);
+  for (const f of ["public/admin/beta-app.js", "public/give.html", "public/assets/brand/give-sunset.css", "src/index.js", "src/portal-asset-stamp.js", "package.json", "deploy/nginx.churpay-api.conf"]) assert.ok(!serverOnly.test(f), f);
+  assert.match(lock, /const walkScreens = FORCE_SCREENS \|\| screenFiles\.length > 0;/);
+  assert.match(lock, /if \(!QUICK && walkScreens\) \{/);
+  assert.match(lock, /const screensOk = screens\.includes\("screens,"\) \|\| !walkScreens;/);
+});
