@@ -105,8 +105,6 @@ export function buildBookDemoCustomerEmail({
       statusPill: "CONFIRMED",
       details: detailRows,
       notes: [...notesList, "We look forward to meeting you."],
-      actionLabel: "View ChurPay",
-      actionUrl: `${base}/`,
       accent: BRAND.teal,
       webBaseUrl: base,
     });
@@ -140,8 +138,6 @@ export function buildBookDemoCustomerEmail({
     statusPill: "RECEIVED",
     details: detailRows,
     notes: [...notesList, "We’ll email you once confirmed."],
-    actionLabel: "Visit ChurPay",
-    actionUrl: `${base}/`,
     accent: BRAND.teal,
     webBaseUrl: base,
   });

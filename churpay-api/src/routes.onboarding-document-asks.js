@@ -205,7 +205,7 @@ publicRouter.post("/:token/:documentType", async (req, res) => {
         intro: `${row.churchName} sent what was asked for. Open the sign-up to look at it.`,
         details: rows.filter((r) => !r.replacedAt || r.receivedAt).map((r) => [ASK_DOCUMENTS[r.documentType]?.label || r.documentType, r.id === row.id ? doc.filename : r.receivedFilename || ""]),
         actionLabel: "Open the owner portal",
-        actionUrl: `${apiBase()}/super/`,
+        actionUrl: `${apiBase()}/super/portal#churches/onboarding`,
         webBaseUrl: webBase(),
         wide: true,
       }) : null;

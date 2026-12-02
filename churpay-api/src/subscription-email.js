@@ -75,7 +75,7 @@ export function buildGrowthSubscriptionConfirmationEmail({
     ].filter(Boolean),
     notes: ["Need help? Contact support@churpay.com"],
     actionLabel: "Open Admin Portal",
-    actionUrl: `${base}/admin`,
+    actionUrl: `${base}/admin/portal#admin/subscription`,
     webBaseUrl: base,
   });
 }

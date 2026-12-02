@@ -92,7 +92,7 @@ router.post("/:token", async (req, res) => {
         statusPill: "SALES · RATING",
         details: [["From", ROLE_LABEL[role] + (name ? ` · ${name}` : "")], [link.leadId ? "Rep" : "Asked by", link.repEmail]],
         actionLabel: "Open the CRM",
-        actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/portal#crm`,
+        actionUrl: `${String(process.env.PUBLIC_BASE_URL || "https://api.churpay.com").replace(/\/+$/, "")}/super/portal#crm/ratings`,
         webBaseUrl: "https://churpay.com",
       }) }).catch((err) => console.error("[public/feedback] alert email failed", err?.message || err));
     }

@@ -2753,8 +2753,6 @@ router.post("/jobs/:slug/apply", async (req, res) => {
           ["Church", normalize(job.churchName) || "Churpay"],
         ],
         notes: ["We will contact you if you are shortlisted."],
-        actionLabel: "View ChurPay",
-        actionUrl: `${normalizeWebBaseUrl()}/`,
         webBaseUrl: normalizeWebBaseUrl(),
       });
       await sendEmail({ to: email, ...applicantMail });

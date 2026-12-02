@@ -61,7 +61,7 @@ export async function buildSalesDigest(recipient) {
     notLive.length ? `${plural(notLive.length, "church is", "churches are")} not live yet` : null,
     foundN ? `${plural(foundN, "church", "churches")} waiting in Found` : null,
   ].filter(Boolean).join(" · ") + ".";
-  const path = isOwner ? "/super/portal" : "/super/sales";
+  const path = isOwner ? "/super/portal#crm/pipeline" : "/super/sales";
   // the phone nudge only speaks of what needs doing today: due steps and slipped ones
   const sms = due.length + overdue.length
     ? { summary: [due.length ? `${plural(due.length, "step", "steps")} due today` : null, overdue.length ? `${overdue.length} overdue` : null].filter(Boolean).join(", "), link: `${portalBase().replace(/^https?:\/\//, "")}${path}` }
@@ -190,7 +190,7 @@ export async function buildLeadHealthEmail(recipient, health) {
     details: rows.slice(0, 30),
     notes: ["Every open church should have a rep, a next step and a recent try. The full list, by name, is on CRM › Pipeline › Lead health."],
     actionLabel: "Open Lead health",
-    actionUrl: `${portalBase()}/super/portal`,
+    actionUrl: `${portalBase()}/super/portal#crm/pipeline`,
     webBaseUrl: "https://churpay.com",
   });
 }
@@ -251,7 +251,7 @@ export async function runRepReviewWeekly({ force = false, now = new Date() } = {
         details: rows.slice(0, 24),
         notes: [...(reading?.week || []).map((w) => `This week: ${w}`), ...(reading?.workOn || []).slice(0, 2).map((w) => `Work on: ${w}`)].slice(0, 6),
         actionLabel: "Open Coaching",
-        actionUrl: `${portalBase()}${person.rep ? "/super/sales" : "/super/portal"}`,
+        actionUrl: `${portalBase()}${person.rep ? "/super/sales" : "/super/portal#crm/activity"}`,
         webBaseUrl: "https://churpay.com",
       }) });
       sent += 1;

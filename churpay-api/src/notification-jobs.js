@@ -1372,7 +1372,7 @@ export function buildOnboardingReviewNudgeEmail(rows) {
     ]),
     notes: ["Check the FICA documents and bank proof, then approve or ask the church for what is missing."],
     actionLabel: "Open the FICA review queue",
-    actionUrl: `${apiBase}/super/onboarding`,
+    actionUrl: `${apiBase}/super/portal#churches/onboarding`,
     webBaseUrl: normalizeWebBaseUrl(),
   });
 }

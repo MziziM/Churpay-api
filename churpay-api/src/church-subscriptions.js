@@ -262,7 +262,7 @@ async function buildGrowthSubscriptionConfirmationPayload({
     ].filter(Boolean),
     notes: ["Need help? Contact support@churpay.com"],
     actionLabel: "Open Admin Portal",
-    actionUrl: `${resolvePublicWebBaseUrl()}/admin`,
+    actionUrl: `${resolvePublicWebBaseUrl()}/admin/portal#admin/subscription`,
     webBaseUrl: resolvePublicWebBaseUrl(),
   });
   return {
@@ -322,7 +322,7 @@ async function buildGrowthSubscriptionTrialEndingPayload({
     ].filter(Boolean),
     notes: ["No money is deducted while the church is still on trial."],
     actionLabel: "Open Admin Portal",
-    actionUrl: `${resolvePublicWebBaseUrl()}/admin`,
+    actionUrl: `${resolvePublicWebBaseUrl()}/admin/portal#admin/subscription`,
     webBaseUrl: resolvePublicWebBaseUrl(),
   });
   return {
@@ -389,7 +389,7 @@ async function buildGrowthSubscriptionRenewalNoticePayload({
     ].filter(Boolean),
     notes: ["We will attempt the subscription payment on the renewal date. If your billing details changed, update them before then."],
     actionLabel: "Open Admin Portal",
-    actionUrl: `${resolvePublicWebBaseUrl()}/admin`,
+    actionUrl: `${resolvePublicWebBaseUrl()}/admin/portal#admin/subscription`,
     webBaseUrl: resolvePublicWebBaseUrl(),
   });
   return {

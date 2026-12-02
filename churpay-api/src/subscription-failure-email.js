@@ -27,7 +27,7 @@ export function buildSubscriptionFailureEmail(row, { portalBase = "https://api.c
       ],
       notes: [superAdmin ? "Review the church’s subscription in the super admin portal." : "Sign in with your church admin account. Payment is only taken when you choose to pay.", "A confirmed payment clears the outstanding balance and stops further retries for this billing period."],
       actionLabel: superAdmin ? "Review failed subscription" : "Pay subscription",
-      actionUrl: `${portalBase.replace(/\/+$/, "")}${superAdmin ? `/super/churches/${encodeURIComponent(row.church_id)}` : "/admin/setup?tab=settings#growthSubscriptionCard"}`,
+      actionUrl: `${portalBase.replace(/\/+$/, "")}${superAdmin ? `/super/portal#church-${encodeURIComponent(row.church_id)}` : "/admin/portal#admin/subscription"}`,
     }),
   };
 }

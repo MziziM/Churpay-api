@@ -24,13 +24,15 @@ test("church failure notice includes amount, reason, retry and authenticated pay
   assert.match(email.text, /Insufficient funds/);
   assert.match(email.text, /17 Sept 2026/);
   assert.match(email.text, /Pay subscription/);
-  assert.match(email.text, /https:\/\/api.churpay.com\/admin\/setup\?tab=settings#growthSubscriptionCard/);
+  // the portal's Plan page (founder 2026-12-02): the old /admin/setup address opened the portal's Admin › Church page
+  assert.match(email.text, /https:\/\/api.churpay.com\/admin\/portal#admin\/subscription/);
   assert.doesNotMatch(email.text, /authorization_code|token=/);
 });
 
 test("super admin notice links to the affected church", () => {
   const email = buildSubscriptionFailureEmail({ ...fixture, audience: "super" });
-  assert.match(email.text, /\/super\/churches\/church1/);
+  // the owner portal opens the church from #church-<id> (2026-12-02); /super/churches/<id> opened Pulse
+  assert.match(email.text, /\/super\/portal#church-church1/);
   assert.match(email.text, /Review failed subscription/);
 });
 

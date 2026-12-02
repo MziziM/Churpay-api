@@ -3505,6 +3505,28 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var salesCrmMounted=false;
     // a comment email's button (#lead-<id>) opens the CRM tab, whose CRM then opens that church
     if(/^#lead-[0-9a-f-]{36}$/i.test(window.location.hash||'')){ window.setTimeout(function(){ var crmBtn=document.querySelector('#nav button[data-tab="crm"]'); if(crmBtn) crmBtn.click(); window.setTimeout(mountSalesCrmWhenVisible,80); }, 400); }
+    // An email's button names the page it is about (founder 2026-12-02: "what stayed is now linked to correct links?").
+    // The portal used to read only #lead-<id>, so #admin/alerts, #money/payouts or #churches/onboarding opened Pulse.
+    // Now #<tab>/<pill> opens that tab and pill (the pill as its name reads, e.g. "Plan vs actual" = plan-vs-actual),
+    // and #church-<id> opens that church.
+    (function(){
+      var hash=String(window.location.hash||'');
+      var church=/^#church-([0-9a-f-]{36})$/i.exec(hash);
+      if(church){ window.setTimeout(function(){ openChurchDetail(church[1]); }, 700); return; }
+      var m=/^#([a-z]+)(?:\/([a-z0-9-]+))?$/.exec(hash); if(!m) return;
+      var slug=function(text){ return String(text||'').replace(/\s+\d+\s*$/,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); };
+      window.setTimeout(function(){
+        var tab=document.querySelector('#nav button[data-tab="'+m[1]+'"]'); if(!tab || tab.hidden) return;
+        tab.click();
+        if(m[1]==='crm') window.setTimeout(mountSalesCrmWhenVisible,80);
+        if(!m[2]) return;
+        window.setTimeout(function(){
+          var panel=document.querySelector('.panel[data-panel="'+m[1]+'"]');
+          var pill=panel && Array.prototype.find.call(panel.querySelectorAll('.section-tabs button'), function(b){ return slug(b.innerText)===m[2]; });
+          if(pill && !pill.hidden) pill.click();
+        }, 200);
+      }, 400);
+    })();
     function mountSalesCrmWhenVisible(){
       var crmHost=$('suSalesCrm');
       // mounted once the CRM tab is open (any pill), so the overview cards can open leads and the CRM's own buttons

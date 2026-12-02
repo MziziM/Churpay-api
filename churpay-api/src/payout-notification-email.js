@@ -71,7 +71,7 @@ function formatOptionalAmount(value) {
   return formatAmount(num);
 }
 
-function portalUrl(path = "/admin/#finance") {
+function portalUrl(path = "/admin/portal#giving/payouts") {
   const base = normalizeWebBaseUrl(process.env.ADMIN_PORTAL_URL || process.env.PUBLIC_API_BASE_URL || process.env.WEB_BASE_URL);
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
@@ -127,7 +127,7 @@ export async function sendPayoutInitiatedEmail({ church = {}, payout = {}, recip
       ["Account ending", normalize(payout.bankAccountLast4 || payout.bank_account_last4) || "—"],
     ].filter(([, value]) => value),
     actionLabel: "View Payouts",
-    actionUrl: portalUrl("/admin/#finance"),
+    actionUrl: portalUrl("/admin/portal#giving/payouts"),
     accent: AMBER,
   });
   return sendToMany(resolvedRecipients, payload);
@@ -153,7 +153,7 @@ export async function sendPayoutSuccessEmail({ church = {}, payout = {}, recipie
       ["Reference", normalize(payout.paystackTransferCode || payout.paystack_transfer_code) || "—"],
     ],
     actionLabel: "Open Payouts",
-    actionUrl: portalUrl("/admin/#finance"),
+    actionUrl: portalUrl("/admin/portal#giving/payouts"),
     accent: TEAL,
   });
   return sendToMany(resolvedRecipients, payload);
@@ -176,7 +176,7 @@ export async function sendPayoutFailedEmail({ church = {}, payout = {}, recipien
     ],
     notes: ["Please check that the settlement bank details are correct and that the account is active."],
     actionLabel: "Check Paystack Settings",
-    actionUrl: portalUrl("/admin/#settings"),
+    actionUrl: portalUrl("/admin/portal#admin/integrations"),
     accent: RED,
   });
   return sendToMany(resolvedRecipients, payload);
@@ -202,7 +202,7 @@ export async function sendSuperPayoutDigest({ summary = {}, anomalies = {}, reci
       ["Reconciliation drift", String(drift)],
     ],
     actionLabel: "Open Super Payouts",
-    actionUrl: portalUrl("/super/#payouts"),
+    actionUrl: portalUrl("/super/portal#money/payouts"),
     accent: overdue || failed || drift ? RED : TEAL,
   });
   return sendToMany(targets, payload, false);

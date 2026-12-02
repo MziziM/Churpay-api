@@ -107,8 +107,6 @@ export function buildPaymentSuccessEmail({
     notes: [
       "This serves as your giving receipt. You can view your full giving history in the Churpay app.",
     ],
-    actionLabel: "View Giving History",
-    actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/give`,
     accent: TEAL,
     webBaseUrl,
   });
@@ -144,8 +142,6 @@ export function buildPaymentFailedEmail({
     notes: [
       "No money was deducted from your account. You can try again from the Churpay app.",
     ],
-    actionLabel: "Try Again",
-    actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/give`,
     accent: RED,
     webBaseUrl,
   });
@@ -182,8 +178,6 @@ export function buildRecurringPaymentEmail({
     notes: [
       "Your recurring giving is active. To change or cancel, visit Settings in the Churpay app.",
     ],
-    actionLabel: "Manage Recurring",
-    actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/give`,
     accent: TEAL,
     webBaseUrl,
   });
@@ -220,8 +214,6 @@ export function buildCashReceiptEmail({
     notes: [
       "This receipt confirms your cash giving was recorded. No online payment was processed.",
     ],
-    actionLabel: "View Giving History",
-    actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/give`,
     accent: INK,
     webBaseUrl,
   });

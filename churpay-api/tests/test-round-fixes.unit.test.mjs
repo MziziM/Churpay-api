@@ -248,3 +248,33 @@ test("no email carries a plain Open Churpay button", () => {
     assert.doesNotMatch(read(`src/${file}`), /(buttonLabel|label):[^\n]*"Open Chur[Pp]ay"/, `${file} still has an Open Churpay button or link`);
   }
 });
+
+// Founder 2026-12-02: "what stayed is now linked to correct links?" Each address below was opened signed in on the
+// test copy and landed on the page named; before, the payout, subscription, onboarding, alerts, CRM and church links
+// all opened the portal's Home or Pulse, and the receipts' buttons opened a "Church not found" giving page.
+test("every email button opens the page it is about", () => {
+  const want = {
+    "src/payout-notification-email.js": ['portalUrl("/admin/portal#giving/payouts")', 'portalUrl("/admin/portal#admin/integrations")', 'portalUrl("/super/portal#money/payouts")'],
+    "src/notification-jobs.js": ["/super/portal#churches/onboarding"],
+    "src/routes.onboarding-document-asks.js": ["/super/portal#churches/onboarding"],
+    "src/routes.public-feedback.js": ["/super/portal#crm/ratings"],
+    "src/subscription-failure-email.js": ["/super/portal#church-${", '"/admin/portal#admin/subscription"'],
+    "src/church-subscriptions.js": ["/admin/portal#admin/subscription"],
+    "src/subscription-email.js": ["/admin/portal#admin/subscription"],
+    "src/sales-digest-jobs.js": ["/super/portal#crm/pipeline", "/super/portal#crm/activity"],
+    "src/sales-team-activity.js": ["/super/portal#crm/activity"],
+  };
+  for (const [file, parts] of Object.entries(want)) for (const part of parts) assert.ok(read(file).includes(part), `${file}: ${part}`);
+  for (const file of fs.readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith(".js"))) {
+    const text = read(`src/${file}`);
+    assert.doesNotMatch(text, /actionUrl:[^\n]*(\/admin\/#|\/super\/#|\/admin\/setup\?|\/super\/churches\/|\/super\/onboarding|\/give`)/, `${file}: an address that opens the wrong page`);
+    assert.doesNotMatch(text, /actionLabel:\s*"(View|Visit) ChurPay"/, `${file}: a button that only opens the website`);
+  }
+});
+
+test("the owner portal opens the tab and pill, or the church, an email's address names", () => {
+  const page = read("public/super/beta.html");
+  assert.match(page, /var church=\/\^#church-\(\[0-9a-f-\]\{36\}\)\$\/i\.exec\(hash\);\s+if\(church\)\{ window\.setTimeout\(function\(\)\{ openChurchDetail\(church\[1\]\); \}, 700\); return; \}/);
+  assert.match(page, /var tab=document\.querySelector\('#nav button\[data-tab="'\+m\[1\]\+'"\]'\);/);
+  assert.match(page, /return slug\(b\.innerText\)===m\[2\];/);
+});
