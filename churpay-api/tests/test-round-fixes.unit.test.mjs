@@ -239,3 +239,12 @@ test("the two code emails carry no button, and no email button points at the bar
     assert.doesNotMatch(read(`src/${file}`), /actionUrl:\s*normalizePublicApiBase\(\),/, `${file}: a button to an address with no page`);
   }
 });
+
+// Founder 2026-12-02: "on emails i think we should remove open button all of them as it is misleading". A button
+// that only says "Open Churpay" sends people to the website's front page (or, once, to a page with nothing on it).
+test("no email carries a plain Open Churpay button", () => {
+  for (const file of fs.readdirSync(new URL("../src/", import.meta.url)).filter((f) => f.endsWith(".js"))) {
+    assert.doesNotMatch(read(`src/${file}`), /actionLabel:\s*"Open Chur[Pp]ay"/, `${file} still has an Open Churpay button`);
+    assert.doesNotMatch(read(`src/${file}`), /(buttonLabel|label):[^\n]*"Open Chur[Pp]ay"/, `${file} still has an Open Churpay button or link`);
+  }
+});

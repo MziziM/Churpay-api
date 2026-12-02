@@ -10051,8 +10051,6 @@ async function sendChurchEventRegistrationEmail({
     notes: ["Show this ticket at the venue for check-in."],
     extraText: ticketEmail.textLines,
     extraHtml: ticketEmail.html,
-    actionLabel: "Open ChurPay",
-    actionUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
     webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
   });
 
@@ -10099,8 +10097,6 @@ async function sendChurchEventCheckInEmail({
     notes: [],
     extraText: ticketEmail.textLines,
     extraHtml: ticketEmail.html,
-    actionLabel: "Open ChurPay",
-    actionUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
     webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
   });
 
@@ -10144,8 +10140,6 @@ async function sendChurchEventCancellationEmail({
       : refund?.error
         ? ["Your registration was cancelled, but the refund request needs admin follow-up."]
         : [],
-    actionLabel: "Open ChurPay",
-    actionUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
     webBaseUrl: process.env.PUBLIC_WEB_BASE_URL || process.env.WEBSITE_BASE_URL || "https://churpay.com",
   });
 

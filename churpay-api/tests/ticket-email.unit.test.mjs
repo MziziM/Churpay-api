@@ -23,6 +23,7 @@ test("ticket email keeps the words, the ticket and one black button", () => {
   assert.ok(m.html.includes("YC-1") && m.html.includes("https://x/qr.png"));
   assert.ok(!m.html.includes(">Venue<"), "empty rows are left out");
   assert.equal((m.html.match(/background:#121514;"><a /g) || []).length, 1);
-  assert.ok(m.html.includes("Open web ticket") && m.html.includes("Open ChurPay"));
+  // the ticket button stays; the "Open ChurPay" button, which only opened the website, is gone (founder 2026-12-02)
+  assert.ok(m.html.includes("Open web ticket") && !m.html.includes("Open ChurPay"));
   assert.ok(m.text.includes("Ticket code: YC-1") && m.text.includes("When: Fri 4 Dec"));
 });

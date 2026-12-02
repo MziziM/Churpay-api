@@ -100,8 +100,8 @@ ${button}
 
 /**
  * kind: "confirm" | "checkin". Everything the old email said is kept: subject, headline, intro, status word,
- * the detail rows, the note, the ticket and its link, and "Open ChurPay" (now a link under the card, so the
- * ticket keeps the one black button).
+ * the detail rows, the note, and the ticket with its own button. The plain "Open ChurPay" link that used to sit
+ * under the card is gone (founder 2026-12-02: it only opened the website).
  */
 export function buildEventTicketEmail({
   kind = "confirm",
@@ -131,9 +131,11 @@ export function buildEventTicketEmail({
     intro: introLine,
     art: kind === "checkin" ? ART.checklist : ART.tent,
     body: rows(details) + ticketCard(ticket) + notesHtml,
-    buttonLabel: ticket?.webTicketUrl ? "Open web ticket" : "Open ChurPay",
-    buttonUrl: ticket?.webTicketUrl || appUrl,
-    footLink: ticket?.webTicketUrl ? { label: "Open ChurPay", url: appUrl } : null,
+    // the ticket's own button only: a plain "Open ChurPay" button or footer link only opened the website (founder
+    // 2026-12-02: "remove open button all of them as it is misleading")
+    buttonLabel: ticket?.webTicketUrl ? "Open web ticket" : "",
+    buttonUrl: ticket?.webTicketUrl || "",
+    footLink: null,
   });
   const text = [
     clean(recipientName) ? `Hi ${clean(recipientName)},` : "",
@@ -141,7 +143,6 @@ export function buildEventTicketEmail({
     ...(details || []).filter((d) => d && clean(d[1])).map(([k, v]) => `${k}: ${v}`),
     ...(notes || []).map(clean).filter(Boolean),
     ...(textLines || []),
-    `Open ChurPay: ${appUrl}`,
   ]
     .filter(Boolean)
     .join("\n");

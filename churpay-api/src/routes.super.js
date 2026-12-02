@@ -10700,8 +10700,6 @@ router.post("/members/:memberId/password-reset", requireSuperAdmin, async (req, 
       statusPill: "PASSWORD RESET",
       details: [["Email", email]],
       notes: ["If this was not expected, contact your church admin immediately."],
-      actionLabel: "Open ChurPay",
-      actionUrl: normalizeWebBaseUrl(),
       webBaseUrl: normalizeWebBaseUrl(),
     });
 

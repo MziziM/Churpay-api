@@ -177,8 +177,6 @@ export function buildBookDemoAdminEmail({
     statusPill: "NEW LEAD",
     details: detailRows,
     notes: normalize(notes) ? [normalize(notes)] : [],
-    actionLabel: "Open ChurPay",
-    actionUrl: `${normalizeWebBaseUrl(webBaseUrl)}/`,
     accent: BRAND.teal,
     webBaseUrl,
   });
