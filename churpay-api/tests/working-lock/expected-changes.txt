@@ -7,3 +7,6 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
+
+# founder 2026-12-02: the CP Bank plan gains "Our own payments" (draft 5)
+owner GET /api/super/finance/cp-bank-plan

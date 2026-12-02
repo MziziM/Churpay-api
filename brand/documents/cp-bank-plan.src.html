@@ -30,10 +30,10 @@ html{scroll-behavior:smooth}
   <button type="button"><i class="ti ti-address-book"></i> CRM</button>
   <button type="button" class="active"><i class="ti ti-building"></i> Company</button>
   <button type="button"><i class="ti ti-chart-line"></i> Growth</button>
-</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 24 Nov 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Draft 4 · confidential</span></div></div></div>
+</nav><span class="sp"></span><button type="button" class="chip"><i class="ti ti-calendar"></i> <span>Plan · 2 Dec 2026</span></button><div class="who"><i>MM</i><div><b>Founder view</b><span>Draft 5 · confidential</span></div></div></div>
 
 <section class="panel has-sunset sunset-landing active" data-panel="company">
-  <div class="greet sun"><div><h1>CP Bank plan</h1><p>A bank for the people of Africa, built to build Africa · draft 4 · 24 November 2026 · confidential</p>
+  <div class="greet sun"><div><h1>CP Bank plan</h1><p>A bank for the people of Africa, built to build Africa · draft 5 · 2 December 2026 · confidential</p>
     <div class="sun-line"><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><div><b>A bank for the people of Africa, built to build Africa</b><span>For the founder, early partners and investors</span></div><button type="button" class="chip" data-go="build">Building churches</button></div></div>
     <div class="greet-art"><svg viewBox="0 0 160 150" aria-hidden="true"><use href="#il-builder"/></svg></div></div>
 
@@ -47,6 +47,7 @@ html{scroll-behavior:smooth}
     <button type="button" data-go="build"><span class="ci"><i class="ti ti-building-church"></i></span><span class="qa-label">Building churches</span></button>
     <button type="button" data-go="ways"><span class="ci"><i class="ti ti-stairs"></i></span><span class="qa-label">Ways to keep building</span></button>
     <button type="button" data-go="licence"><span class="ci"><i class="ti ti-certificate"></i></span><span class="qa-label">Licence path</span></button>
+    <button type="button" data-go="payments"><span class="ci"><i class="ti ti-credit-card"></i></span><span class="qa-label">Our own payments</span></button>
     <button type="button" data-go="lesaka"><span class="ci"><i class="ti ti-chart-bar"></i></span><span class="qa-label">Lesaka</span></button>
     <button type="button" data-go="money"><span class="ci"><i class="ti ti-coins"></i></span><span class="qa-label">How it earns</span></button>
     <button type="button" data-go="numbers"><span class="ci"><i class="ti ti-calculator"></i></span><span class="qa-label">Numbers</span></button>
@@ -163,6 +164,33 @@ html{scroll-behavior:smooth}
       </div></section>
   </div>
 
+  <div class="plan-sec" id="payments">
+    <div class="sunset-page-head"><div><h3>Our own payments</h3><p>Added 2 December 2026. Today Paystack collects every gift and pays the church. Becoming a payment facilitator means Churpay collects the money and pays churches out itself, through a sponsoring bank. The same bank relationship serves the partner accounts in stage 1.</p></div></div>
+    <div class="nv-grid hy">
+      <section class="card"><h3>What Paystack does for us today</h3><div class="sub">It holds the card scheme and bank relationships, carries the card security burden, collects the money, splits it and settles to each church, and handles fraud, chargebacks and refunds. All of that becomes ours.</div></section>
+      <section class="card"><h3>The middle step</h3><div class="sub">Sign directly with an acquiring bank's gateway as an aggregator. Better rates and control of settlement, while the bank keeps most of the card security burden. It builds the track record a bank wants before it sponsors a full facilitator.</div></section>
+      <section class="card"><h3>When it pays</h3><div class="sub">Banks want to see meaningful monthly volume before they sponsor, and the saving only beats Paystack's fee at scale. Until then Paystack stays, and it stays as the fallback while churches move over one at a time.</div></section>
+    </div>
+    <section class="card"><h3>The steps, in order</h3><div class="rows">
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-bank"/></svg><span><b>1 · Find a sponsoring bank</b><small>Nothing else can start without one. A company that is not a bank cannot connect to the national payment system directly.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>2 · Register with the Payments Association through that bank</b><small>As a Third Party Payment Provider, because we hold and pay out other people's money, and as a System Operator, because we carry the payment instructions.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-machine"/></svg><span><b>3 · Register as a payment facilitator with Visa and Mastercard</b><small>The bank submits this. Churches become our sub-merchants, and we are liable for their chargebacks and fraud.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>4 · Card security certificate (PCI DSS Level 1)</b><small>A yearly audit by an outside assessor, and the biggest cost and time item. Renting a certified card vault, so card numbers never touch our servers, makes it much smaller.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-profile"/></svg><span><b>5 · Meet the FICA duties</b><small>Verify every church, which onboarding already mostly does, watch transactions and report suspicious ones.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-coins"/></svg><span><b>6 · A ring-fenced settlement account</b><small>Church money sits apart from Churpay's own money at the sponsoring bank, reconciled every day.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-statement"/></svg><span><b>7 · Build the engine</b><small>Card processing with 3-D Secure, the settlement ledger, payouts, refunds, a disputes desk and fraud rules.</small></span></div>
+        <div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-church"/></svg><span><b>8 · Pass bank and scheme testing, then move churches over</b><small>One church at a time, with Paystack kept as the fallback.</small></span></div>
+      </div></section>
+    <section class="card"><h3>What it takes</h3><div class="page-table-wrap beta-app-list"><table aria-label="What it takes">
+      <thead><tr><th>Item</th><th>Estimate</th></tr></thead>
+      <tbody>
+        <tr><td>Time</td><td>Roughly 9 to 18 months, mostly waiting on the bank and the audit.</td></tr>
+        <tr><td>Money</td><td>The low millions of rand in the first year: the audit, the bank's security or guarantee, legal work and compliance staff.</td></tr>
+        <tr><td>Volume</td><td>Enough monthly giving for a bank to sponsor us, and for the saving to beat Paystack's fee.</td></tr>
+      </tbody>
+    </table></div><p class="plan-fine">These are estimates, not quotes. The rules, the time and the cost must be confirmed with a sponsoring bank and a payments lawyer before any money is committed.</p></section>
+  </div>
+
   <div class="plan-sec" id="lesaka">
     <div class="sunset-page-head"><div><h3>What Lesaka teaches us</h3><p>Added 24 November 2026. Lesaka Technologies, listed in Johannesburg and New York, is building this model for shops and grant recipients. Its results for the year to 30 June 2026 show which parts work, and they support the order of this plan.</p></div></div>
     <section class="card"><h3>Lesaka today</h3><div class="page-table-wrap beta-app-list"><table aria-label="Lesaka today">
@@ -246,7 +274,7 @@ html{scroll-behavior:smooth}
 
   <div class="plan-sec" id="next">
     <div class="sunset-page-head"><div><h3>Next 90 days</h3></div></div>
-    <section class="card"><div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Meet two or three banks that offer partner (sponsor) accounts and compare terms for building fund accounts.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Get legal advice on National Credit Regulator registration, lending to churches as juristic persons, and the mutual bank route, including current capital minimums.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Choose ten churches with at least a year of Churpay giving and ask whether they would use a building loan or a short advance, and for how much.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Build a first credit model from Churpay giving data (anonymised, with consent).</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>List possible first investors for a church building loan fund.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Apply to the Intergovernmental Fintech Working Group sandbox.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Keep all public wording as Churpay until the licence position is clear.</b></span></div></div></section>
+    <section class="card"><div class="rows"><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Meet two or three banks that offer partner (sponsor) accounts and compare terms for building fund accounts.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>In the same bank meetings, ask what each bank needs to sponsor Churpay as a payment facilitator, and what its aggregator gateway costs.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Get legal advice on National Credit Regulator registration, lending to churches as juristic persons, and the mutual bank route, including current capital minimums.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Choose ten churches with at least a year of Churpay giving and ask whether they would use a building loan or a short advance, and for how much.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Build a first credit model from Churpay giving data (anonymised, with consent).</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>List possible first investors for a church building loan fund.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Apply to the Intergovernmental Fintech Working Group sandbox.</b></span></div><div><svg viewBox="0 0 64 60" aria-hidden="true"><use href="#ob-checklist"/></svg><span><b>Keep all public wording as Churpay until the licence position is clear.</b></span></div></div></section>
     <p class="plan-fine">CP Bank by Churpay · Draft business plan · Not an offer of credit or a financial product. Figures are illustrative. Churpay (Pty) Ltd is not VAT-registered.</p>
   </div>
 
