@@ -6888,9 +6888,15 @@ router.post("/church-onboarding/:requestId/approve", requireSuperAdmin, async (r
       }
     }
 
-    // a church that applied before the prices changed keeps the old prices (src/price-promise.js)
+    // The price (founder 2026-12-02: "an option to choose when approving"): the owner chooses the old prices for 12
+    // months (a church spoken to before the prices changed) or the new prices. Without a choice, as before: a church
+    // that applied before the prices changed keeps the old prices (src/price-promise.js). Prices are the owner's call.
     if (result?.church?.id) {
-      await import("./price-promise.js").then((m) => m.promiseOldPriceIfAppliedBefore(result.church.id))
+      const priceChoice = superAdminRole(req) === "OWNER" ? String(req.body?.priceChoice || "").toUpperCase() : "";
+      await import("./price-promise.js").then((m) =>
+        priceChoice === "OLD_YEAR" ? m.promiseOldPriceForAYear(result.church.id, { actor: superAdminEmail(req) })
+          : priceChoice === "NEW" ? null
+            : m.promiseOldPriceIfAppliedBefore(result.church.id))
         .catch((err) => console.error("[super/church-onboarding] price promise", err?.message || err));
     }
 

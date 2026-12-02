@@ -2650,13 +2650,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         var onbReq=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)).then(function(d){ return (d&&d.request)||d||{}; }).catch(function(){ return {}; });
         var onbPlan=String(pick(onbReq,'subscriptionPlanCode','subscription_plan_code')||'').toUpperCase();
         var onbStarter=/STARTER|FREE/.test(onbPlan);
+        // the price (founder 2026-12-02): old prices for 12 months for a church spoken to before the prices changed on
+        // 28 October 2026, then the new prices. Chosen already when the church applied before that day. Owner only.
+        var onbApplied=Date.parse(pick(onbReq,'createdAt','created_at')||'')||0;
+        var priceField=notOwnerSession()?null:{key:'priceChoice',label:'Price',type:'select',value:(onbApplied && onbApplied<Date.parse('2026-10-28T00:00:00+02:00'))?'OLD_YEAR':'NEW',options:[{value:'NEW',label:'New prices'},{value:'OLD_YEAR',label:'Old prices for 12 months'}],help:'Old prices: Growth R499, Church+ R1 499 a month, for a church you spoke to before the prices changed. After 12 months it pays the new prices, Growth R749 and Church+ R2 249; it is told 30 days before.'};
         var approve=await formModal(onbStarter?{
           title:'Approve onboarding',
           detail:'Approve '+name+' on Starter.',
           submitText:'Approve church',
           fields:[
             {type:'help',label:'Starter is free: no trial and nothing to pay. If the church moves up to Growth or Church+ later, its 30-day trial starts then.'}
-          ]
+          ].concat(priceField?[priceField]:[])
         }:{
           title:'Approve onboarding',
           detail:'Approve '+name+' and choose the trial entitlement.',
@@ -2664,10 +2668,10 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
           fields:[
             {type:'help',label:'The standard approval starts a 30-day trial of the plan the church chose.'},
             {key:'freeTrialMonths',label:'Subscription fee',type:'select',value:'0',options:[{value:'0',label:'Standard · 30-day trial'},{value:'3',label:'Anchor church · 3 months free'},{value:'6',label:'Anchor church · 6 months free'}],help:'Owner-only. Free months run from approval; after that the church pays for its plan by card from Admin › Subscription. Per-gift fees still apply.'}
-          ]
+          ].concat(priceField?[priceField]:[])
         });
         if(!approve) return;
-        var approved=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:Number(approve.freeTrialMonths)>0?{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:true,freeTrialMonths:Number(approve.freeTrialMonths)}:{verificationNote:'Approved from owner portal'}});
+        var approved=await apiRequest('/api/super/church-onboarding/'+encodeURIComponent(id)+'/approve',{method:'POST',body:Object.assign(Number(approve.freeTrialMonths)>0?{verificationNote:'Approved from owner portal',grantAnchorChurchTrial:true,freeTrialMonths:Number(approve.freeTrialMonths)}:{verificationNote:'Approved from owner portal'},approve.priceChoice?{priceChoice:approve.priceChoice}:{})});
         // say where Paystack stands: the church's subaccount is made at approval, so the owner can find it on Paystack
         var ps=approved&&approved.paystack||{};
         await actionModal({

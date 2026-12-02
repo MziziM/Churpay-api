@@ -50,3 +50,40 @@ test("the price notice goes from 1 March 2027 until the old price ends, once a c
   const jobs = await readFile(new URL("../src/subscription-jobs.js", import.meta.url), "utf8");
   assert.match(jobs, /sendPriceChangeNotices\(\)/);
 });
+
+// Founder 2026-12-02: "churches we spoke to before we changed our prices, for a year we give them 499 growth plan ...
+// then after a year we go to new prices ... an option to choose when approving churches".
+test("old prices chosen at approval last twelve months from that day, then the new prices", async () => {
+  const { approvalPromiseUntil, APPROVAL_PROMISE_MONTHS, dayWords, newPriceFromWords } = await import("../src/price-promise.js");
+  assert.equal(APPROVAL_PROMISE_MONTHS, 12);
+  const until = approvalPromiseUntil(new Date("2026-12-02T10:00:00+02:00"));
+  assert.equal(until.toISOString(), "2027-12-02T21:59:59.000Z", "the end of 2 December 2027 in South Africa");
+  assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2027-12-02T23:00:00+02:00"), until).cents, 49900);
+  assert.equal(promisedPriceCents("CHURCH_PLUS_MONTHLY", new Date("2027-06-01"), until).cents, 149900);
+  assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2027-12-03T08:00:00+02:00"), until), null);
+  assert.equal(dayWords(until), "2 December 2027");
+  assert.equal(newPriceFromWords(until), "3 December 2027");
+  // a promise with no end of its own keeps 30 April 2027, as it was
+  assert.equal(promisedPriceCents("GROWTH_MONTHLY", new Date("2027-05-01T08:00:00+02:00")), null);
+  assert.equal(newPriceFromWords(new Date("2027-04-30T23:59:59+02:00")), "1 May 2027");
+});
+
+test("the owner chooses the price on the Approve form; only the owner's choice counts", async () => {
+  const route = await readFile(new URL("../src/routes.super.js", import.meta.url), "utf8");
+  assert.match(route, /const priceChoice = superAdminRole\(req\) === "OWNER" \? String\(req\.body\?\.priceChoice \|\| ""\)\.toUpperCase\(\) : "";/);
+  assert.match(route, /priceChoice === "OLD_YEAR" \? m\.promiseOldPriceForAYear\(result\.church\.id, \{ actor: superAdminEmail\(req\) \}\)\s+: priceChoice === "NEW" \? null\s+: m\.promiseOldPriceIfAppliedBefore\(result\.church\.id\)\)/);
+  const page = await readFile(new URL("../public/super/beta.html", import.meta.url), "utf8");
+  assert.match(page, /var priceField=notOwnerSession\(\)\?null:\{key:'priceChoice',label:'Price',type:'select',value:\(onbApplied && onbApplied<Date\.parse\('2026-10-28T00:00:00\+02:00'\)\)\?'OLD_YEAR':'NEW'/);
+  assert.equal((page.match(/\]\.concat\(priceField\?\[priceField\]:\[\]\)/g) || []).length, 2, "on the Starter form and the paid-plan form");
+  assert.match(page, /approve\.priceChoice\?\{priceChoice:approve\.priceChoice\}:\{\}/);
+  const sql = await readFile(new URL("../migrations/20261202_0900__price_promise_own_end.sql", import.meta.url), "utf8");
+  assert.match(sql, /add column if not exists until_at timestamptz/);
+  assert.match(sql, /check \(source in \('EXISTING', 'APPLIED_BEFORE', 'OWNER', 'APPROVAL'\)\)/);
+});
+
+test("the price notice goes 30 days before each church's own end, with its own dates", async () => {
+  const src = await readFile(new URL("../src/price-promise.js", import.meta.url), "utf8");
+  assert.match(src, /and \$3::timestamptz >= coalesce\(p\.until_at - make_interval\(days => \$4\), \$5::timestamptz\)\s+and \$3::timestamptz <= coalesce\(p\.until_at, \$2::timestamptz\)/);
+  assert.match(src, /subject: `Your Churpay price from \$\{from\}`/);
+  assert.doesNotMatch(src, /subject: "Your Churpay price from 1 May 2027"/);
+});

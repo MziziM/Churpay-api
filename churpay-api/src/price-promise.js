@@ -19,15 +19,29 @@ export const OLD_PRICE_CENTS = Object.freeze({
   CHURCH_PLUS_ANNUAL: 1499900,
 });
 
-/** Which part of the promise applies on a date: the old price, or none (the new price). */
-export function promiseStage(now = new Date()) {
+/** Old prices chosen at approval run this long from the day of approval (founder 2026-12-02: "for a year"). */
+export const APPROVAL_PROMISE_MONTHS = 12;
+
+/** The last moment of the day twelve months after `from`, in South Africa: the promise's own end. */
+export function approvalPromiseUntil(from = new Date(), months = APPROVAL_PROMISE_MONTHS) {
+  const sa = new Date(new Date(from).getTime() + 2 * 3600e3);
+  const end = new Date(Date.UTC(sa.getUTCFullYear(), sa.getUTCMonth() + months, sa.getUTCDate(), 23, 59, 59));
+  return new Date(end.getTime() - 2 * 3600e3);
+}
+
+/**
+ * Which part of the promise applies on a date: the old price, or none (the new price). A promise chosen at approval
+ * carries its own end (`untilAt`); the ones made before end on 30 April 2027.
+ */
+export function promiseStage(now = new Date(), untilAt = null) {
+  const until = untilAt ? new Date(untilAt) : OLD_PRICE_UNTIL;
   const t = new Date(now).getTime();
-  if (t <= OLD_PRICE_UNTIL.getTime()) return { stage: "OLD", until: OLD_PRICE_UNTIL, prices: OLD_PRICE_CENTS };
+  if (t <= until.getTime()) return { stage: "OLD", until, prices: OLD_PRICE_CENTS };
   return null;
 }
 
-export function promisedPriceCents(planCode, now = new Date()) {
-  const s = promiseStage(now);
+export function promisedPriceCents(planCode, now = new Date(), untilAt = null) {
+  const s = promiseStage(now, untilAt);
   const cents = s ? s.prices[String(planCode || "").toUpperCase()] : null;
   return cents ? { cents, until: s.until, stage: s.stage } : null;
 }
@@ -43,14 +57,14 @@ function sameTime(a, b) {
  */
 export async function syncPricePromises({ churchId = null, now = new Date(), client = db } = {}) {
   const rows = await client.any(
-    `select p.church_id, p.applied_cents, p.applied_until, s.plan_code, s.price_cents, s.price_override_ends_at
+    `select p.church_id, p.applied_cents, p.applied_until, p.until_at, s.plan_code, s.price_cents, s.price_override_ends_at
        from church_price_promises p join church_subscriptions s on s.church_id = p.church_id
       where ($1::uuid is null or p.church_id = $1::uuid)`,
     [churchId]
   );
   let changed = 0;
   for (const r of rows) {
-    const want = promisedPriceCents(r.plan_code, now);
+    const want = promisedPriceCents(r.plan_code, now, r.until_at);
     if (!want) continue; // the promise has ended: the override it wrote has ended with it
     const current = r.price_cents == null ? null : Number(r.price_cents);
     // ours: the price this promise last wrote, or the old list price stored with no end (older subscriptions)
@@ -75,14 +89,24 @@ export async function syncPricePromises({ churchId = null, now = new Date(), cli
   return { checked: rows.length, changed };
 }
 
-/** Promise a church the old prices (approval of a request sent before the change, or the owner's button). */
-export async function promiseOldPrice(churchId, { source = "OWNER", note = null, actor = null, client = db } = {}) {
+/**
+ * Promise a church the old prices (approval of a request sent before the change, the owner's button, or the owner's
+ * choice at approval). `untilAt` gives the promise its own end; without it the promise ends on 30 April 2027.
+ */
+export async function promiseOldPrice(churchId, { source = "OWNER", note = null, actor = null, untilAt = null, client = db } = {}) {
   await client.none(
-    `insert into church_price_promises (church_id, source, note, created_by) values ($1, $2, $3, $4)
+    `insert into church_price_promises (church_id, source, note, created_by, until_at) values ($1, $2, $3, $4, $5)
      on conflict (church_id) do nothing`,
-    [churchId, source, note, actor]
+    [churchId, source, note, actor, untilAt]
   );
   return syncPricePromises({ churchId, client });
+}
+
+/** At approval, the owner's choice: the old prices for twelve months from today, then the new prices. */
+export async function promiseOldPriceForAYear(churchId, { actor = null, now = new Date(), client = db } = {}) {
+  return promiseOldPrice(churchId, {
+    source: "APPROVAL", note: "Chosen at approval: the old prices for 12 months", actor, untilAt: approvalPromiseUntil(now), client,
+  });
 }
 
 /** At approval: a church that applied before the prices changed keeps the old prices. */
@@ -98,13 +122,13 @@ export async function promiseOldPriceIfAppliedBefore(churchId, { client = db } =
 export async function loadPricePromise(churchId, { client = db } = {}) {
   const row = await client.oneOrNone("select * from church_price_promises where church_id = $1", [churchId]);
   if (!row) return null;
-  const s = promiseStage();
+  const s = promiseStage(new Date(), row.until_at);
   return {
     source: row.source,
     note: row.note,
     createdAt: row.created_at,
     stage: s?.stage || "ENDED",
-    oldUntil: OLD_PRICE_UNTIL.toISOString(),
+    oldUntil: (row.until_at ? new Date(row.until_at) : OLD_PRICE_UNTIL).toISOString(),
   };
 }
 
@@ -121,13 +145,23 @@ export function priceNoticeDue(now = new Date()) {
   return t >= PRICE_NOTICE_FROM.getTime() && t <= OLD_PRICE_UNTIL.getTime();
 }
 
+// A promise with its own end (chosen at approval) gets the same notice 30 days before its own end.
+export const PRICE_NOTICE_DAYS = 30;
+const SA_DAY = (d) => new Date(new Date(d).getTime() + 2 * 3600e3);
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "30 April 2027" for the South African day of `d`. */
+export function dayWords(d) { const x = SA_DAY(d); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]} ${x.getUTCFullYear()}`; }
+/** The day after the promise ends, when the new price starts: "1 May 2027". */
+export function newPriceFromWords(until) { return dayWords(new Date(new Date(until).getTime() + 1000)); }
+
 export async function sendPriceChangeNotices({ now = new Date(), client = db, limit = 500 } = {}) {
-  if (!priceNoticeDue(now)) return { skipped: true, reason: "not_due" };
+  // due 30 days before a promise's own end; the promises made before 2 December 2026 from 1 March 2027, as planned
   const [{ sendEmail }, { buildBrandedInfoEmail }, { PLAN_PRICE_CENTS }] = await Promise.all([
     import("./email-delivery.js"), import("./email-branding.js"), import("./plan-prices.js"),
   ]);
   const rows = await client.any(
-    `select p.church_id, c.name as church_name, s.plan_code, s.price_cents, s.provider, s.provider_subscription_id,
+    `select p.church_id, c.name as church_name, s.plan_code, s.price_cents, s.provider, s.provider_subscription_id, p.source,
+            coalesce(p.until_at, $2::timestamptz) as until_at,
             (select m.email from members m where m.church_id = s.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_email,
             (select m.full_name from members m where m.church_id = s.church_id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_name
        from church_price_promises p
@@ -136,8 +170,10 @@ export async function sendPriceChangeNotices({ now = new Date(), client = db, li
       where p.notice_sent_at is null and coalesce(c.is_demo, false) = false
         and s.status in ('ACTIVE', 'TRIALING', 'PAST_DUE', 'GRACE')
         and s.price_cents = p.applied_cents
+        and $3::timestamptz >= coalesce(p.until_at - make_interval(days => $4), $5::timestamptz)
+        and $3::timestamptz <= coalesce(p.until_at, $2::timestamptz)
       order by c.name limit $1`,
-    [limit]
+    [limit, OLD_PRICE_UNTIL, new Date(now), PRICE_NOTICE_DAYS, PRICE_NOTICE_FROM]
   );
   const result = { checked: rows.length, sent: 0, noEmail: 0, failed: 0 };
   const listed = [];
@@ -147,28 +183,31 @@ export async function sendPriceChangeNotices({ now = new Date(), client = db, li
     if (!next) continue;
     const per = /ANNUAL/.test(code) ? "a year" : "a month";
     const card = String(r.provider || "").toLowerCase() === "paystack" && String(r.provider_subscription_id || "").startsWith("SUB_");
+    const until = dayWords(r.until_at), from = newPriceFromWords(r.until_at);
+    // a church that joined after the change was quoted the old price before it joined; the rest had it before October
+    const kept = r.source === "APPROVAL" ? `${r.church_name} has had the price it was quoted before the prices changed` : `Since October 2026 your members have given without a Churpay fee, and ${r.church_name} has kept the price it had before`;
     try {
       if (r.admin_email) {
         const message = buildBrandedInfoEmail({
-          subject: "Your Churpay price from 1 May 2027",
+          subject: `Your Churpay price from ${from}`,
           recipientName: r.admin_name || "Church admin",
-          headline: "Your price from 1 May 2027",
-          intro: `Since October 2026 your members have given without a Churpay fee, and ${r.church_name} has kept the price it had before. That price ends on 30 April 2027. From 1 May 2027 ${PLAN_WORDS[code] || "your plan"} is ${rand(next)} ${per}.`,
+          headline: `Your price from ${from}`,
+          intro: `${kept}. That price ends on ${until}. From ${from} ${PLAN_WORDS[code] || "your plan"} is ${rand(next)} ${per}.`,
           statusPill: "PRICE NOTICE",
-          details: [["Church", r.church_name], ["Plan", PLAN_WORDS[code] || code], ["Until 30 April 2027", `${rand(r.price_cents)} ${per}`], ["From 1 May 2027", `${rand(next)} ${per}`]],
+          details: [["Church", r.church_name], ["Plan", PLAN_WORDS[code] || code], [`Until ${until}`, `${rand(r.price_cents)} ${per}`], [`From ${from}`, `${rand(next)} ${per}`]],
           notes: [
             "Members keep giving without a Churpay fee. Paystack's card fee still comes off each payout, and members can choose to add it.",
-            card ? "You pay by card: the new amount is charged from your first renewal after 30 April 2027." : "Your invoices from 1 May 2027 show the new amount.",
+            card ? `You pay by card: the new amount is charged from your first renewal after ${until}.` : `Your invoices from ${from} show the new amount.`,
             "Questions? Reply to this email or WhatsApp us on 060 870 6840.",
           ],
         });
-        await sendEmail({ to: r.admin_email, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `EMAIL:PRICE_NOTICE_2027:${r.church_id}` });
+        await sendEmail({ to: r.admin_email, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `EMAIL:PRICE_NOTICE:${r.church_id}:${new Date(r.until_at).toISOString().slice(0, 10)}` });
         result.sent += 1;
       } else {
         result.noEmail += 1;
       }
       await client.none("update church_price_promises set notice_sent_at = now(), updated_at = now() where church_id = $1", [r.church_id]);
-      listed.push(`${r.church_name}: ${rand(r.price_cents)} → ${rand(next)} ${per}${card ? " · CARD: move the Paystack subscription" : ""}${r.admin_email ? "" : " · NO ADMIN EMAIL, not told"}`);
+      listed.push(`${r.church_name}: ${rand(r.price_cents)} → ${rand(next)} ${per} from ${from}${card ? " · CARD: move the Paystack subscription" : ""}${r.admin_email ? "" : " · NO ADMIN EMAIL, not told"}`);
     } catch (err) {
       result.failed += 1;
       console.error("[price-notice] failed", { churchId: r.church_id, error: err?.message || err });
@@ -180,8 +219,8 @@ export async function sendPriceChangeNotices({ now = new Date(), client = db, li
     const note = buildBrandedInfoEmail({
       subject: `Price notices sent to ${listed.length} church${listed.length === 1 ? "" : "es"}`,
       recipientName: "Churpay",
-      headline: "Old prices end on 30 April 2027",
-      intro: "These churches were told their new price from 1 May 2027. Churches paying by card renew at a fixed amount in Paystack: move each one to the new amount from its page in the owner portal before its first renewal in May.",
+      headline: "Old prices are ending",
+      intro: "These churches were told their new price and the day it starts. Churches paying by card renew at a fixed amount in Paystack: move each one to the new amount from its page in the owner portal before its first renewal after that day.",
       statusPill: "PRICE NOTICE",
       details: listed.map((line, i) => [`${i + 1}`, line]),
       notes: [],
