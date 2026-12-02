@@ -7,3 +7,9 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
+
+# founder 2026-12-02: email buttons open the page they are about; the sample emails show the new buttons
+* GET /api/email-template-preview
+* GET /invoice-preview/email-template-preview
+* GET /email-template-preview/email-template-preview
+* GET /super/portal                                # the owner portal page now reads #<tab>/<pill> and #church-<id>
