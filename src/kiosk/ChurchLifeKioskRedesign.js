@@ -571,7 +571,7 @@ function DoorScreen(props) {
             <H2 icon="ob-people">{t("Who's checking in?")}</H2>
             <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), borderWidth: 1.5, borderColor: C.line, height: k(76), paddingHorizontal: k(20) }}>
               <Ionicons name="search-outline" size={k(24)} color={C.muted} />
-              <TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder={t("Name")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
+              <TextInput value={memberSearchQuery} onChangeText={runDoorMemberSearch} placeholder={t("Name")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, alignSelf: "stretch", color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
               {memberSearchLoading ? <ActivityIndicator color={C.teal} /> : null}
             </View>
             <ScrollView contentContainerStyle={{ gap: k(10) }} keyboardShouldPersistTaps="handled">
@@ -656,7 +656,7 @@ function DoorScreen(props) {
             {envelope ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(6), backgroundColor: C.page, borderRadius: k(18), paddingVertical: k(10), paddingHorizontal: k(14) }}>
                 <Text style={{ color: C.muted, fontFamily: F.regular, fontSize: k(16) }}>R</Text>
-                <TextInput value={String(doorCashAmount || "")} onChangeText={setDoorCashAmount} placeholder="0" placeholderTextColor={C.faint} keyboardType="decimal-pad" style={{ flex: 1, color: C.ink, fontFamily: F.semi, fontSize: k(26), padding: 0 }} />
+                <TextInput value={String(doorCashAmount || "")} onChangeText={setDoorCashAmount} placeholder="0" placeholderTextColor={C.faint} keyboardType="decimal-pad" style={{ flex: 1, alignSelf: "stretch", color: C.ink, fontFamily: F.semi, fontSize: k(26), padding: 0 }} />
                 <Pressable onPress={cycleFund} style={{ paddingVertical: k(8), paddingHorizontal: k(12), borderRadius: 999, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
                   <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: k(14) }}>{selectedDoorCashFund?.name || selectedDoorCashFund?.code || t("Fund")}</Text>
                 </Pressable>
@@ -743,7 +743,7 @@ function KidsScreen(props) {
             ) : (
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(22), borderWidth: 1.5, borderColor: C.line, height: k(76), paddingHorizontal: k(20) }}>
                 <Ionicons name="search-outline" size={k(24)} color={C.muted} />
-                <TextInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder={t("Parent's name or phone")} placeholderTextColor={C.faint} autoCorrect={false} onSubmitEditing={() => onFindChildrenHousehold("HOUSEHOLD")} returnKeyType="search" style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
+                <TextInput value={childrenParentRef} onChangeText={setChildrenParentRef} placeholder={t("Parent's name or phone")} placeholderTextColor={C.faint} autoCorrect={false} onSubmitEditing={() => onFindChildrenHousehold("HOUSEHOLD")} returnKeyType="search" style={{ flex: 1, alignSelf: "stretch", color: C.ink, fontFamily: F.medium, fontSize: k(24), padding: 0 }} />
                 <Pressable onPress={() => onFindChildrenHousehold("HOUSEHOLD")} disabled={childrenRosterLoading || !String(childrenParentRef || "").trim()} style={{ paddingVertical: k(10), paddingHorizontal: k(16), borderRadius: 999, backgroundColor: C.action, opacity: childrenRosterLoading ? 0.6 : 1 }}>
                   <Text style={{ color: "#FFFFFF", fontFamily: F.medium, fontSize: k(15) }}>{childrenRosterLoading ? t("Searching…") : t("Find")}</Text>
                 </Pressable>
@@ -1362,7 +1362,7 @@ function VisitorScreen(props) {
             <View style={{ gap: k(10) }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: k(14), backgroundColor: C.card, borderRadius: k(20), borderWidth: 1, borderColor: C.line, paddingVertical: k(18), paddingHorizontal: k(20) }}>
                 <Ionicons name="search-outline" size={k(22)} color={C.muted} />
-                <TextInput value={query} onChangeText={(text) => void search(text)} placeholder={t("Name or phone")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, color: C.ink, fontFamily: F.medium, fontSize: k(22), padding: 0 }} />
+                <TextInput value={query} onChangeText={(text) => void search(text)} placeholder={t("Name or phone")} placeholderTextColor={C.faint} autoCapitalize="words" autoCorrect={false} style={{ flex: 1, alignSelf: "stretch", color: C.ink, fontFamily: F.medium, fontSize: k(22), padding: 0 }} />
                 {searching ? <ActivityIndicator color={C.teal} /> : null}
               </View>
               {results.slice(0, 6).map((person) => {

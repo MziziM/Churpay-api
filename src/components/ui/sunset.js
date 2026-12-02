@@ -528,7 +528,7 @@ export const Field = ({ label, value, onChangeText, placeholder, keyboardType, s
     <View style={[{ gap: nls(6) }, style]}>
       {label ? <Text style={{ color: NLC.ink, fontFamily: NLF.medium, fontSize: nls(13.5) }}>{label}</Text> : null}
       <View style={{ flexDirection: "row", alignItems: multiline ? "flex-start" : "center", backgroundColor: NLC.white, borderWidth: 1, borderColor: NLC.line, borderRadius: nls(12), minHeight: nls(48), paddingHorizontal: nls(14), paddingVertical: multiline ? nls(12) : 0 }}>
-        <View style={{ flex: 1, minWidth: ui(0) }}>
+        <View style={{ flex: 1, minWidth: ui(0), alignSelf: multiline ? undefined : "stretch", justifyContent: "center" }}>
           {onChangeText ? (
             <TextInput
               ref={inputRef}
@@ -545,7 +545,7 @@ export const Field = ({ label, value, onChangeText, placeholder, keyboardType, s
               returnKeyType={returnKeyType}
               multiline={multiline}
               textAlignVertical={multiline ? "top" : undefined}
-              style={{ color: NLC.ink, fontFamily: NLF.regular, fontSize: nls(15), padding: ui(0), margin: ui(0), lineHeight: multiline ? nls(21) : undefined, minHeight: multiline ? ui(minHeight || 96) : undefined }}
+              style={{ flex: multiline ? undefined : 1, color: NLC.ink, fontFamily: NLF.regular, fontSize: nls(15), padding: ui(0), margin: ui(0), lineHeight: multiline ? nls(21) : undefined, minHeight: multiline ? ui(minHeight || 96) : undefined }}
             />
           ) : (
             <Text numberOfLines={1} style={{ color: value ? NLC.ink : NLC.faint, fontFamily: NLF.regular, fontSize: nls(15) }}>{value || placeholder}</Text>

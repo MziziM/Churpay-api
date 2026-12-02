@@ -118,7 +118,7 @@ function ChurchPicker({ onPick, onClose, canClose }) {
           autoFocus
           autoCorrect={false}
           autoCapitalize="none"
-          style={{ flex: 1, color: palette.text, fontFamily: fonts.body, fontSize: ui(13), padding: ui(0) }}
+          style={{ flex: 1, alignSelf: "stretch", color: palette.text, fontFamily: fonts.body, fontSize: ui(13), padding: ui(0) }}
         />
       </View>
       {error ? <EmptyState failed title={t("Couldn't search")} text={error} /> : null}
