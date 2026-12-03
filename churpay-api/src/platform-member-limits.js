@@ -1,5 +1,6 @@
 import { readPlatformFeeConfigForTier } from "./platform-fees.js";
 import { readPlatformTierMemberLimit } from "./platform-features.js";
+import { notDepartedSql } from "./member-departures-rules.js";
 
 // Founder 2026-11-20: "are tiers capped to members that they're have to upgrade" -> "what do you think?" -> "yes build
 // it". Before, every person record counted (visitors and removed people too) and the next person was refused outright,
@@ -64,6 +65,8 @@ export async function countChurchMembersForCapacity(conn, churchId) {
         and m.deleted_at is null
         and not ${VISITOR_SQL}
         and not ${CHILD_SQL}
+        -- marked as deceased or left the church: not counted towards the plan (founder 2026-12-03, "Yes, stop counting")
+        and ${notDepartedSql("m")}
       `,
       [id]
     );

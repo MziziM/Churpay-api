@@ -49,6 +49,8 @@ test("only members count: visitors and removed people do not, and neither do tab
   assert.match(count, /and not \$\{CHILD_SQL\}/);
   assert.match(src, /k\.child_member_pk = m\.id and k\.church_id = m\.church_id and k\.active is not false/);
   assert.match(src, /hm\.role = 'CHILD' and hm\.status = 'CONFIRMED'/);
+  // marked as deceased or left the church: not counted (founder 2026-12-03, "Yes, stop counting")
+  assert.match(count, /and \$\{notDepartedSql\("m"\)\}/);
 });
 
 test("what a refused office reads says visitors and check-ins are not affected", () => {

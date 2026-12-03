@@ -7,15 +7,3 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
-
-# founder 2026-12-03: Deceased and Left church on members, and the People › Deceased & left tab
-* GET /api/admin/people/departed                       # new: the Deceased & left list
-* GET /api/admin/people/:memberPk/departure-preview    # new: what Churpay will do, shown before marking
-* POST /api/admin/people/:memberPk/departure           # new: mark as deceased or left
-* DELETE /api/admin/people/:memberPk/departure         # new: return to members
-admin GET /api/admin/people/:id/departure-preview      # the departures flow
-admin POST /api/admin/people/:id/departure             # the departures flow
-admin DELETE /api/admin/people/:id/departure           # the departures flow
-admin GET /api/admin/church-life/member-profiles       # a marked person leaves the directory (departures flow)
-* GET /api/admin/operations/reliability/notifications/*   # the deceased person in the flow: waiting messages out of the queue, phones signed off
-* SCREEN church/people/*                               # People gains the Deceased & left tab
