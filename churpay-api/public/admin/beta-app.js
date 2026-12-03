@@ -909,6 +909,8 @@
         {label:'Details', action:'details', id:key},
         {label:'Edit', action:'edit', id:key, cls:'ghost', more:true},
         {label:visitor ? 'Mark member' : 'Mark visitor', action:visitor ? 'mark-member' : 'mark-visitor', id:key, cls:'ghost', more:true},
+        // Deceased and Left church live on the member's record page, not here: two more buttons in this opened
+        // More row squeezed every column until words broke in half (ui check, 2026-12-03)
         {label:convert ? 'Delete convert' : 'Delete', action:'delete', id:key, cls:'danger', more:true}
       ]);
       wrap.querySelectorAll('[data-beta-row-action]').forEach(function(btn){
@@ -4065,6 +4067,8 @@
         'follow-ups':{ title:'Follow-ups', detail:'Live visitor/member follow-ups plus auto follow-up generation.', render:renderFollowupsPage, actions:['createFollowup'] },
         groups:{ title:'Groups', detail:'Review active groups and manage group membership/meetings.', render:renderGroupsPage, actions:['createGroup','addGroupMember','createGroupMeeting'] },
         households:{ title:'Households', detail:'Homes found from addresses, suggestions to confirm, and who the kiosk lets collect the kids.', render:renderHouseholdsPage, actions:['createHousehold','recheckHouseholds'] },
+        // members marked as deceased or as having left the church (founder 2026-12-03), and the way back to members
+        'deceased-and-left':{ title:'Deceased & left', detail:'', render:renderDepartedPage },
         'add-member':{ title:'Add member', detail:'Capture a full member profile in People.', action:'addMember' }
       },
       life:{
@@ -4139,6 +4143,7 @@
         members:['members'],
         households:['members','operations'],
         visitors:['members'],
+        'deceased-and-left':['members'],
         children:['members','operations'],
         'add-member':['members'],
         'follow-ups':['operations'],
@@ -7032,6 +7037,68 @@
     }
     function renderMembersPage(card){ renderDirectoryPage(card,'MEMBER',false); }
     function renderVisitorsPage(card){ renderDirectoryPage(card,'VISITOR',false); }
+    // People › Deceased & left: the same search, table and pager as Members, from /api/admin/people/departed
+    function renderDepartedPage(card){
+      var pageSize = (window.BetaTables && typeof BetaTables.betaTablePageSize === 'function') ? BetaTables.betaTablePageSize() : 20;
+      var state = renderDepartedPage.state || { search:'', offset:0 };
+      state.limit = pageSize; renderDepartedPage.state = state;
+      var form = make('form','drawer-form directory-search');
+      form.setAttribute('role','search');
+      form.setAttribute('aria-label','Search people');
+      var label = make('label','');
+      label.appendChild(make('span','','Search people'));
+      var input = make('input',''); input.type = 'search'; input.value = state.search; input.placeholder = 'Name, phone or household'; label.appendChild(input);
+      var searchButton = make('button','btn','Search'); searchButton.type = 'submit';
+      form.appendChild(label); form.appendChild(searchButton); card.appendChild(form);
+      var table = make('div',''); card.appendChild(table);
+      table.appendChild(make('div','','Loading…'));
+      var paging = make('div','page-actions directory-pager'); card.appendChild(paging);
+      var status = make('p','sub',''); status.setAttribute('role','status'); paging.appendChild(status);
+      var previous = make('button','btn','Previous'), next = make('button','btn','Next');
+      previous.type = next.type = 'button'; previous.setAttribute('aria-label','Previous page'); next.setAttribute('aria-label','Next page');
+      paging.appendChild(previous); paging.appendChild(next);
+      var generation = 0;
+      function load(){
+        var requestGeneration = ++generation;
+        searchButton.disabled = previous.disabled = next.disabled = true;
+        return apiRequest('/api/admin/people/departed' + buildQuery({ search:state.search, limit:state.limit, offset:state.offset })).then(function(data){
+          if(requestGeneration !== generation || !card.isConnected) return;
+          var rows = arrayOf(data && data.people), count = Number(data && data.total || 0);
+          if(!rows.length && state.offset > 0 && count > 0){ state.offset = Math.max(0, Math.floor((count - 1) / state.limit) * state.limit); return load(); }
+          rows.forEach(function(r){ if(r && r.memberPk) departedPeople[String(r.memberPk)] = r; });
+          table.replaceChildren();
+          status.textContent = count ? 'Showing ' + (state.offset + 1) + ' to ' + (state.offset + rows.length) + ' of ' + count.toLocaleString('en-ZA').replace(/,/g,' ') + (state.search ? ' matching your search' : '') : '';
+          appendGeneratedTable(table, [
+            {label:'Name', render:function(row){ var nm = row.name || 'Member'; var cell = make('span','beta-person'); cell.appendChild(personAvatar(row, nm)); cell.appendChild(make('span','name', nm)); return cell; }},
+            {label:'Status', render:function(row){ return statusNode({ label:departureKindWord(row.kind), cls:'muted' }); }},
+            {label:'Date', render:function(row){ return formatDateOnly(row.date); }},
+            {label:'Note', render:function(row){ return row.note || '-'; }},
+            {label:'Actions', render:function(row){
+              var key = String(row.memberPk || '');
+              var wrap = actionButtons([{label:'Open', action:'departed-open', id:key}]);
+              wrap.querySelectorAll('[data-beta-row-action]').forEach(function(btn){ btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action')); btn.setAttribute('data-person-id', key); btn.removeAttribute('data-beta-row-action'); btn.removeAttribute('data-id'); });
+              return wrap;
+            }}
+          ], rows, state.search ? 'Nobody matches this search.' : 'Nobody marked as deceased or left the church.', { noPaging:true });
+          previous.disabled = state.offset === 0; next.disabled = state.offset + rows.length >= count;
+        }).catch(function(err){
+          if(requestGeneration !== generation) return;
+          table.replaceChildren(); status.textContent = 'This list could not be loaded: ' + err.message + '. Select Search to retry.';
+        }).finally(function(){ if(requestGeneration === generation) searchButton.disabled = false; });
+      }
+      form.onsubmit = function(event){ event.preventDefault(); window.clearTimeout(typingTimer); state.search = input.value.trim(); state.offset = 0; load(); };
+      var typingTimer = null;
+      input.addEventListener('input', function(){
+        window.clearTimeout(typingTimer);
+        typingTimer = window.setTimeout(function(){
+          var q = input.value.trim(); if(q === state.search || q.length === 1) return;
+          state.search = q; state.offset = 0; load();
+        }, 300);
+      });
+      previous.onclick = function(){ state.offset = Math.max(0, state.offset - state.limit); load(); };
+      next.onclick = function(){ state.offset += state.limit; load(); };
+      load();
+    }
     function renderNewConvertsPage(card){
       var metrics = newConvertMetrics();
       var rows = metrics.rows.slice().sort(function(a,b){
@@ -9364,6 +9431,13 @@
       // Admin pills are in the markup (Support carries readiness reviews and support requests).
       var peopleTabs=document.querySelector('.panel[data-panel="people"] .section-tabs');
       if(peopleTabs&&!peopleTabs.querySelector('[data-section="migration"]')){var migration=make('button','','Migration');migration.type='button';migration.setAttribute('data-section','migration');peopleTabs.appendChild(migration);}
+      // Deceased & left (founder 2026-12-03: "deceased and left church button on members and tab"): after Households, before Migration
+      if(peopleTabs&&!peopleTabs.querySelector('[data-section="deceased-and-left"]')){
+        var departedTab=make('button'); departedTab.type='button'; departedTab.setAttribute('data-section','deceased-and-left');
+        var departedCircle=make('span','ci'); var departedIcon=make('i','ti ti-user-off'); departedIcon.setAttribute('aria-hidden','true'); departedCircle.appendChild(departedIcon);
+        departedTab.appendChild(departedCircle); departedTab.appendChild(make('span','qa-label','Deceased & left'));
+        peopleTabs.insertBefore(departedTab, peopleTabs.querySelector('[data-section="migration"]'));
+      }
 
       var lifeTabs=document.querySelector('.panel[data-panel="life"] .section-tabs');
       if(lifeTabs && !lifeTabs.querySelector('[data-section="planning"]')){
@@ -13792,6 +13866,10 @@
           {label:'Merge with another record', action:'merge', id:key, cls:'ghost'},
           {label:'New follow-up', action:'person-followup', id:key, cls:'ghost', more:true},
           {label:'Record first-time decision', action:'record-decision', id:key, cls:'ghost', more:true},
+          // a member who has died or left the church (founder 2026-12-03): members only, behind More so the row is
+          // no wider than before on a phone
+          {label:'Deceased', action:'deceased', id:key, cls:'ghost', more:true, hidden:isVisitor},
+          {label:'Left church', action:'left-church', id:key, cls:'ghost', more:true, hidden:isVisitor},
           {label:'Delete', action:'delete', id:key, cls:'danger', more:true}
         ]));
         // their home, one press away (founder 2026-11-21, "improve all"): added once the households are known
@@ -13982,6 +14060,147 @@
         if(triggerButton) triggerButton.disabled = false;
       });
     }
+    /* Deceased and Left church (founder 2026-12-03: "i want to add deceased and left church button on members and tab").
+       The pop-up asks for the date and a short note and says what Churpay will do, filled from the preview. Churpay does
+       it (messages stop, recurring gifts are cancelled, rosters and follow-ups are cleared), then reports what it did.
+       People › Deceased & left lists them; each opens a page with the way back to members. */
+    var departedPeople = {}; // memberPk -> the row from /api/admin/people/departed
+    function departureMoney(value){ var n = Number(value) || 0; return 'R' + n.toLocaleString('en-ZA', { minimumFractionDigits:Math.round(n) === n ? 0 : 2, maximumFractionDigits:2 }); }
+    function departureGiftWords(g){ return [departureMoney(g && g.amount) + (g && g.frequency ? ' ' + String(g.frequency).toLowerCase() : ''), g && g.fundName].filter(Boolean).join(' · '); }
+    function departureKindWord(kind){ return String(kind || '').toUpperCase() === 'DECEASED' ? 'Deceased' : 'Left church'; }
+    function departureCount(n, one, many){ n = Number(n) || 0; return n + ' ' + (n === 1 ? one : many); }
+    function departureEsc(ev){ if(ev.key === 'Escape' && document.getElementById('betaDepartureModal')){ ev.preventDefault(); ev.stopPropagation(); closeBetaDepartureModal(); } }
+    function closeBetaDepartureModal(){
+      var m = document.getElementById('betaDepartureModal'); if(m) m.remove();
+      document.removeEventListener('keydown', departureEsc, true);
+    }
+    // what Churpay will do, line by line; without the preview the lines are said without their figures
+    function departurePlanRows(K, kind, p){
+      var deceased = kind === 'DECEASED';
+      var gifts = arrayOf(p && p.recurring);
+      var lines = [K.row('ob-chat', deceased ? 'Stop messages and birthday wishes' : 'Stop this church’s messages', '')];
+      if(!p) lines.push(K.row('ob-coins', 'Cancel their recurring gifts', ''));
+      else if(gifts.length) lines.push(K.row('ob-coins', 'Cancel ' + departureCount(gifts.length, 'recurring gift', 'recurring gifts'), gifts.map(departureGiftWords).join(', ')));
+      if(deceased && p && p.appUser) lines.push(K.row('ob-phone', 'Sign them out of the app', ''));
+      var off = p ? [Number(p.futureRosterSlots) ? departureCount(p.futureRosterSlots, 'roster slot', 'roster slots') : '', Number(p.openFollowups) ? departureCount(p.openFollowups, 'open follow-up', 'open follow-ups') : '', arrayOf(p.volunteerTeams).join(', ')].filter(Boolean).join(' · ') : '';
+      lines.push(K.row('ob-people', 'Take them off rosters and follow-ups', off));
+      return lines.join('');
+    }
+    // the report once it is done: "Thabo Nkosi marked as deceased · 1 recurring gift cancelled · 2 follow-ups closed"
+    function departureReport(name, kind, data){
+      var done = data && data.done || {};
+      var gifts = arrayOf(done.recurringCancelled);
+      var cancelled = gifts.filter(function(g){ return g && g.ok !== false; });
+      var failed = gifts.filter(function(g){ return g && g.ok === false; });
+      var parts = [name + (kind === 'DECEASED' ? ' marked as deceased' : ' marked as left')];
+      if(cancelled.length) parts.push(departureCount(cancelled.length, 'recurring gift', 'recurring gifts') + ' cancelled');
+      if(Number(done.followupsClosed)) parts.push(departureCount(done.followupsClosed, 'follow-up', 'follow-ups') + ' closed');
+      if(Number(done.rosterSlotsRemoved)) parts.push(departureCount(done.rosterSlotsRemoved, 'roster slot', 'roster slots') + ' removed');
+      if(arrayOf(done.teamsLeft).length) parts.push('off ' + arrayOf(done.teamsLeft).join(', '));
+      if(done.signedOut) parts.push('signed out of the app');
+      var text = parts.join(' · ');
+      if(failed.length) text += '. Could not cancel ' + failed.map(departureGiftWords).join(', ') + ': follow it up in Finance › Recurring.';
+      return { text:text, failed:failed.length > 0 };
+    }
+    function departureToast(text, long){
+      var t = make('div','band cal-toast', text); t.setAttribute('role','status');
+      document.body.appendChild(t);
+      window.setTimeout(function(){ t.remove(); }, long ? 12000 : 6000);
+    }
+    function openBetaDepartureModal(key, kind){
+      var row = betaPersonByKey(key);
+      if(!row){ showToast('Could not find that person. Refresh and try again.'); return; }
+      if(profileIsVisitor(row)){ showToast('Only a member can be marked as deceased or as having left.'); return; }
+      var K = window.BetaSunsetKit;
+      if(!K){ showToast('The portal is still loading. Try again in a moment.'); return; }
+      var deceased = kind === 'DECEASED';
+      var name = personName(row);
+      var today = isoTodayLocal();
+      closeBetaDepartureModal();
+      var wrap = make('div','sunset-modal-backdrop'); wrap.id = 'betaDepartureModal';
+      // a click outside never closes it: only ×, Cancel, the main button or Esc
+      wrap.innerHTML = '<form class="modal" role="dialog" aria-modal="true" aria-labelledby="betaDepartureTitle">' +
+        '<div class="mh"><div><b id="betaDepartureTitle">' + htmlEscape(deceased ? 'Deceased' : 'Left church') + '</b><span>' + htmlEscape(name) + '</span></div><i class="ti ti-x" role="button" tabindex="0" aria-label="Close" data-departure-close></i></div>' +
+        '<label class="fld"><span>' + (deceased ? 'Date of passing' : 'Date left') + '</span><input name="date" type="date" required max="' + today + '" value="' + today + '"></label>' +
+        '<label class="fld"><span>' + (deceased ? 'Note (optional)' : 'Where to (optional)') + '</span><input name="note" maxlength="200" autocomplete="off"></label>' +
+        '<p class="fine">Churpay will:</p><div class="rows" data-departure-plan><div>Loading…</div></div>' +
+        '<p class="fine">' + (deceased ? 'Their giving record and 18A certificates stay.' : 'They keep their app login.') + '</p>' +
+        '<div class="cal-error" hidden></div>' +
+        '<div class="mf"><button type="button" class="btn ghost sm" data-departure-close>Cancel</button><span class="sp"></span><button type="submit" class="chip dark">' + (deceased ? 'Mark as deceased' : 'Mark as left') + '</button></div></form>';
+      document.body.appendChild(wrap);
+      document.addEventListener('keydown', departureEsc, true);
+      var form = wrap.querySelector('form'), plan = wrap.querySelector('[data-departure-plan]'), errorBox = wrap.querySelector('.cal-error'), submit = form.querySelector('button[type="submit"]');
+      var showError = function(message){ errorBox.hidden = false; errorBox.textContent = message; };
+      wrap.addEventListener('click', function(ev){ if(ev.target.closest('[data-departure-close]')) closeBetaDepartureModal(); });
+      wrap.addEventListener('keydown', function(ev){ if((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('i[data-departure-close]')){ ev.preventDefault(); closeBetaDepartureModal(); } });
+      window.setTimeout(function(){ try { form.elements.date.focus(); } catch(_e){} }, 30);
+      apiRequest('/api/admin/people/' + encodeURIComponent(key) + '/departure-preview')
+        .then(function(p){ if(plan.isConnected) plan.innerHTML = departurePlanRows(K, kind, p || {}); })
+        .catch(function(){ if(plan.isConnected) plan.innerHTML = departurePlanRows(K, kind, null); });
+      form.addEventListener('submit', function(ev){
+        ev.preventDefault();
+        if(submit.disabled) return;
+        var date = String(form.elements.date.value || '').trim();
+        var note = String(form.elements.note.value || '').trim();
+        if(!date){ showError('Choose the date.'); return; }
+        errorBox.hidden = true;
+        var word = submit.textContent; submit.disabled = true; submit.textContent = 'Working...';
+        var body = { kind:kind, date:date }; if(note) body.note = note;
+        apiRequest('/api/admin/people/' + encodeURIComponent(key) + '/departure', { method:'POST', body:body }).then(function(data){
+          closeBetaDepartureModal();
+          var report = departureReport(name, kind, data);
+          departureToast(report.text, report.failed);
+          // off their record page, back to the list, which no longer has them
+          var panel = document.querySelector('.panel.active');
+          if(panel && panel.querySelector(':scope > .section-page-generated[data-action-page="true"]')) restorePanelPage(panel);
+          else refreshActiveSectionPage();
+          try { loadLiveData(); } catch(_e){}
+        }, function(err){
+          // what was typed stays; the reason is said in the pop-up
+          submit.disabled = false; submit.textContent = word;
+          showError(err && err.message ? err.message : 'Could not save. Try again.');
+        });
+      });
+    }
+    async function returnBetaPersonToMembers(key, triggerButton){
+      var row = departedPeople[key] || {};
+      var label = row.name || 'This person';
+      var ok = await betaConfirm('Return ' + label + ' to members? Cancelled recurring gifts do not restart.', { title:'Return to members', confirmText:'Return to members' });
+      if(!ok) return { message:'Cancelled.', refresh:false };
+      if(triggerButton) triggerButton.disabled = true;
+      return apiRequest('/api/admin/people/' + encodeURIComponent(key) + '/departure', { method:'DELETE' }).then(function(data){
+        delete departedPeople[key];
+        var panel = document.querySelector('.panel.active');
+        if(panel) restorePanelPage(panel);
+        try { loadLiveData(); } catch(_e){}
+        return { message:((data && data.name) || label) + ' is back in members.', refresh:false };
+      }).finally(function(){
+        if(triggerButton) triggerButton.disabled = false;
+      });
+    }
+    // the departed person's page: what was recorded, how to reach the family, and the way back to members
+    function showBetaDepartedPerson(key){
+      var row = departedPeople[key];
+      if(!row) throw new Error('Could not find that person. Refresh and try again.');
+      var K = window.BetaSunsetKit;
+      var word = departureKindWord(row.kind);
+      var on = formatDateOnly(row.date);
+      var body = openBetaDetailPage(row.name || 'Member', [word, on].filter(Boolean).join(' · '));
+      if(!body) return;
+      var actions = make('div','inline-page-actions');
+      actions.appendChild(actionButtons([{label:'Return to members', action:'return-member', id:key}]));
+      actions.querySelectorAll('[data-beta-row-action]').forEach(function(btn){ btn.setAttribute('data-person-action', btn.getAttribute('data-beta-row-action')); btn.setAttribute('data-person-id', key); btn.removeAttribute('data-beta-row-action'); btn.removeAttribute('data-id'); });
+      body.appendChild(actions);
+      var mark = [word, on, row.recordedByName ? 'recorded by ' + row.recordedByName : ''].filter(Boolean).join(' · ');
+      if(K){
+        var markCard = K.card('sunset', word, row.recordedAt ? 'Recorded ' + formatDateOnly(row.recordedAt) : '', '<div class="rows">' + K.row('ob-cal', mark, row.note || '') + '</div>');
+        var contactCard = K.card('sunset', 'Contact', '', recordSum(K, [['Phone', row.phone]]) || recordFine(K, 'No phone on this record.'));
+        var homeCard = K.card('sunset', 'Household', '', recordSum(K, [['Household', row.householdName]]) || recordFine(K, 'Not linked to a household.'));
+        recordGrid(body, [markCard, contactCard, homeCard]);
+      } else {
+        renderMiniCard(body, [[word, mark], ['Note', row.note || '-'], ['Contact', row.phone || '-'], ['Household', row.householdName || '-']]);
+      }
+    }
     function handleBetaPersonAction(button){
       var action = String(button.getAttribute('data-person-action') || '').trim();
       var key = String(button.getAttribute('data-person-id') || '').trim();
@@ -13994,6 +14213,9 @@
         try { showBetaPersonDetail(key); } catch(err){ showToast(err && err.message ? err.message : 'Could not open details.'); }
         return;
       }
+      // Deceased / Left church on a member, and the way back (founder 2026-12-03)
+      if(action === 'deceased' || action === 'left-church'){ openBetaDepartureModal(key, action === 'deceased' ? 'DECEASED' : 'LEFT'); return; }
+      if(action === 'departed-open'){ try { showBetaDepartedPerson(key); } catch(err){ showToast(err && err.message ? err.message : 'Could not open this person.'); } return; }
       // one person, one record: the records that look like this person, to merge onto this one
       if(action === 'merge'){
         if(window.ChurpayDuplicates && window.ChurpayDuplicates.reviewFor) window.ChurpayDuplicates.reviewFor(key, { onMerged:function(){ try { loadLiveData(); showBetaPersonDetail(key); } catch(_e) {} } });
@@ -14049,6 +14271,7 @@
           if(action === 'mark-visitor') return updateBetaPersonType(key, 'VISITOR', button);
           if(action === 'delete') return deleteBetaPerson(key, button);
           if(action === 'record-decision') return recordBetaFirstTimeDecision(key, button);
+          if(action === 'return-member') return returnBetaPersonToMembers(key, button);
           return { message:'Unknown person action.', refresh:false };
         })
         .then(function(result){

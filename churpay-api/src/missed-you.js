@@ -14,6 +14,7 @@
 // It goes on the Tuesday morning after the second missed Sunday, and is dropped if they came back before then.
 import { db } from "./db.js";
 import { whatsappTemplateApproved } from "./visitor-followups.js";
+import { notDepartedFromSql, notDepartedSql } from "./member-departures-rules.js";
 
 const TZ = "Africa/Johannesburg";
 export const MISSED_YOU_TEMPLATE = "member_missed_you";
@@ -53,7 +54,7 @@ export async function planMissedYou({ contentSidFor, approved = whatsappTemplate
      insert into member_missed_you (church_id, member_pk, missed_since, due_at)
      select r.church_id, r.member_pk, r.l2, ((r.l1 + 2)::timestamp + interval '10 hours') at time zone '${TZ}'
        from regular r
-       join members m on m.id = r.member_pk and m.church_id = r.church_id and m.deleted_at is null
+       join members m on m.id = r.member_pk and m.church_id = r.church_id and m.deleted_at is null and ${notDepartedSql("m")}
        join member_message_consent mmc on mmc.member_id = m.id and mmc.church_id = m.church_id and mmc.whatsapp_opt_in and mmc.opted_out_at is null
        left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
        cross join today
@@ -81,7 +82,7 @@ export async function runMissedYou({ dispatchMessage, contentSidFor, approved = 
             coalesce(mmc.whatsapp_opt_in, false) and mmc.opted_out_at is null as "stillAgrees"
        from member_missed_you f join members m on m.id = f.member_pk join churches c on c.id = f.church_id
        left join member_message_consent mmc on mmc.member_id = f.member_pk and mmc.church_id = f.church_id
-      where f.status = 'PENDING' and f.due_at <= $1 and m.deleted_at is null
+      where f.status = 'PENDING' and f.due_at <= $1 and m.deleted_at is null and ${notDepartedFromSql("f.member_pk", "f.church_id")}
       order by f.due_at limit $2`, [now, limit]).catch((err) => { if (err?.code !== "42P01") throw err; return []; });
   let sent = 0, skipped = 0;
   const sid = contentSidFor ? contentSidFor(MISSED_YOU_TEMPLATE) : null;

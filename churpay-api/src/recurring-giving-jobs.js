@@ -3,6 +3,7 @@ import { db } from "./db.js";
 import { PaymentGatewayFactory } from "./payments/index.js";
 import { applyPaymentEvent } from "./payments/apply-payment-event.js";
 import { platformFeeFor, resolveChurchPlatformFeeConfig } from "./platform-fees.js";
+import { notDepartedFromSql } from "./member-departures-rules.js";
 
 import {
   decideRecurringChargeAction,
@@ -48,6 +49,8 @@ async function listDuePaystackRecurringGivings(limit) {
     join churches c on c.id = rg.church_id
     where coalesce(rg.provider, '') = 'paystack'
       and rg.status = 'ACTIVE'
+      -- never charged once their church marked them deceased or left, even if cancelling the gift failed (member-departures.js)
+      and ${notDepartedFromSql("rg.member_id", "rg.church_id")}
       and rg.paystack_authorization_code is not null
       and rg.paystack_authorization_code <> ''
       and coalesce(rg.paystack_authorization_email, m.email, '') <> ''

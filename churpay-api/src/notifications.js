@@ -3,6 +3,7 @@ import { mayUseMessagingCredits } from "./messaging-cap.js";
 import { isExpoPushToken, sendExpoPushMessages } from "./push.js";
 import { isHmsPushToken, sendHmsPushMessages } from "./push-hms.js";
 import { resolveWhatsAppDeliveryContext } from "./whatsapp-delivery.js";
+import { departureStopsMessage, openDepartureFor } from "./member-departures-rules.js";
 
 const ANDROID_PUSH_CHANNEL_ID = String(process.env.PUSH_ANDROID_CHANNEL_ID || "default").trim() || "default";
 
@@ -226,13 +227,25 @@ export async function sendInAppNotification(churchId, memberId, title, body, dat
   const cleanType = String(options?.type || "GENERIC").trim().toUpperCase() || "GENERIC";
   const cleanTitle = truncate(title, 120);
   const cleanBody = truncate(body, 500);
-  const sendPush = options?.sendPush !== false;
-  const sendWhatsApp = options?.sendWhatsApp !== false;
+  let sendPush = options?.sendPush !== false;
+  let sendWhatsApp = options?.sendWhatsApp !== false;
 
   // Looked up before the transaction opens. Inside it, these reads took a second pool connection while the
   // transaction held the first; the workers have two, so two notifications at once each waited for the other's
   // until both timed out ("whatsapp context resolve failed", Sunday mornings, 2026-09-27 and 2026-10-04).
   const resolvedChurchId = String(churchId || "").trim() || (await resolveChurchIdForMember(cleanMemberId));
+
+  // Deceased and left church (founder 2026-12-03): the one place every app notification passes. A person their church
+  // marked as deceased gets no push and no WhatsApp from it; one who left gets only what they asked for themselves
+  // (a receipt, a ticket, their child's check-in). The note still lands in the app's list, so no caller breaks; the
+  // senders that choose people already leave them out (notDepartedSql), this is the net under them.
+  if ((sendPush || sendWhatsApp) && resolvedChurchId) {
+    const departure = await openDepartureFor(db, resolvedChurchId, cleanMemberId).catch(() => null);
+    if (departureStopsMessage(departure, { type: cleanType })) {
+      sendPush = false;
+      sendWhatsApp = false;
+    }
+  }
   let whatsappContext = null;
   if (sendWhatsApp && resolvedChurchId) {
     try {

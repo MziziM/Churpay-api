@@ -55,4 +55,35 @@ export const flows = [
       await call("admin", "GET", `/api/admin/people/${member}/record`);
     },
   },
+  {
+    // founder 2026-12-03: "add deceased and left church button on members and tab". Two plain members (the newest, so
+    // no sign-in the check uses) with no recurring gift, follow-up, roster place or team, so the lists after the saves
+    // only change by the mark itself; both are returned to members at the end.
+    name: "deceased and left church: preview, mark, list, return to members",
+    async run({ church, one }, call) {
+      const plain = `select m.id::text from members m where m.church_id = $1 and m.deleted_at is null and m.role = 'member'
+          and coalesce(m.account_type, 'PERSONAL') = 'PERSONAL'
+          and not exists (select 1 from church_household_children c where c.child_member_pk = m.id)
+          and not exists (select 1 from recurring_givings rg where rg.member_id = m.id)
+          and not exists (select 1 from church_followups f where f.member_pk = m.id or f.assigned_member_id = m.id)
+          and not exists (select 1 from ministry_schedule_assignments a where a.member_pk = m.id)
+          and not exists (select 1 from volunteer_role_terms v where v.member_pk = m.id)
+        order by m.created_at desc, m.id desc limit 1 offset $2`;
+      const left = await one(plain, [church.id, 0]);
+      const deceased = await one(plain, [church.id, 1]);
+      if (!left || !deceased) throw new Error("the test church needs two plain members");
+      await call("admin", "GET", `/api/admin/people/${left}/departure-preview`);
+      await call("admin", "POST", `/api/admin/people/${left}/departure`, { kind: "LEFT", date: "2026-11-29", note: "Moved to Durban" });
+      await call("admin", "POST", `/api/admin/people/${left}/departure`, { kind: "LEFT", date: "2026-11-29" }); // twice: ALREADY_MARKED
+      await call("admin", "POST", `/api/admin/people/${deceased}/departure`, { kind: "WIDOWED", date: "2026-11-29" }); // INVALID_KIND
+      await call("admin", "POST", `/api/admin/people/${deceased}/departure`, { kind: "DECEASED", date: "2099-01-01" }); // INVALID_DATE
+      await call("admin", "POST", `/api/admin/people/${deceased}/departure`, { kind: "DECEASED", date: "2026-11-30" });
+      await call("admin", "GET", "/api/admin/people/departed?limit=20");
+      await call("admin", "GET", "/api/admin/church-life/member-profiles?limit=20");
+      await call("admin", "DELETE", `/api/admin/people/${left}/departure`);
+      await call("admin", "DELETE", `/api/admin/people/${deceased}/departure`);
+      await call("admin", "DELETE", `/api/admin/people/${deceased}/departure`); // nothing left to undo: NOT_MARKED
+      await call("admin", "GET", "/api/admin/people/departed?limit=20");
+    },
+  },
 ];

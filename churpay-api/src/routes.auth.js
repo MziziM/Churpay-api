@@ -2495,6 +2495,7 @@ router.post("/refresh", async (req, res) => {
     const token = await signUserToken(member, { expectedSessionVersion: Number(payload.sessionVersion || 0) });
     return res.json({ token, profile, member: profile });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (err?.code === "SESSION_REVOKED") return res.status(401).json({ error: err.message, code: err.code });
     console.error("[auth/refresh]", err?.message || err, err?.stack);
     return res.status(500).json({ error: "Internal server error" });
@@ -2521,6 +2522,7 @@ router.post("/sessions/revoke", requireAuth, async (req, res) => {
     const token = await signUserToken(member);
     return res.json({ ok: true, token });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     console.error("[auth/sessions/revoke]", err?.message);
     return res.status(500).json({ error: "Could not end other sessions. Please retry." });
   }
@@ -2749,6 +2751,7 @@ router.post("/register", async (req, res) => {
     const token = await signUserToken(row);
     return res.status(claimedProfile ? 200 : 201).json({ token, profile, member: profile, claimedProfile });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
     if (isUniqueViolation(err)) {
       return res.status(409).json({ error: "Phone or email already registered" });
@@ -3320,6 +3323,7 @@ router.post("/login", async (req, res) => {
   try {
     return await handleLogin(req, res, null);
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
       return res.status(503).json({ error: err.message });
     }
@@ -3335,6 +3339,7 @@ router.post("/login/member", async (req, res) => {
   try {
     return await handleLogin(req, res, "member");
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     console.error("[auth/login/member]", err?.message || err, err?.stack);
     return res.status(500).json(internalErrorPayload(err));
   }
@@ -3344,6 +3349,7 @@ router.post("/login/admin", async (req, res) => {
   try {
     return await handleLogin(req, res, "admin");
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
       return res.status(503).json({ error: err.message });
     }
@@ -3384,6 +3390,7 @@ router.post("/login/admin/verify-2fa", async (req, res) => {
     const token = await signUserToken(member);
     return res.json({ ok: true, token, profile, member: profile });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (String(err?.message || "").toLowerCase().includes("two-factor sign-in upgrade")) {
       return res.status(503).json({ error: err.message });
     }
@@ -3603,6 +3610,7 @@ router.post("/verify-email", async (req, res) => {
     const signed = await signUserToken(updated, { expectedSessionVersion: updated.session_version });
     return res.json({ ok: true, token: signed, profile, member: profile });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (String(err?.message || "").toLowerCase().includes("verification upgrade")) {
       return res.status(503).json({ error: err.message });
     }
@@ -3699,6 +3707,7 @@ router.get("/verify-email", async (req, res) => {
     const signed = await signUserToken(updated, { expectedSessionVersion: updated.session_version });
     return res.json({ ok: true, token: signed, profile, member: profile });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (String(err?.message || "").toLowerCase().includes("verification upgrade")) {
       return res.status(503).json({ error: err.message });
     }
@@ -4245,6 +4254,7 @@ router.post("/profile/church", requireAuth, async (req, res) => {
     const scope = toOrganizationPayload(church);
     res.json({ ok: true, token, profile, member: profile, ...scope });
   } catch (err) {
+    if (err?.code === "ACCOUNT_CLOSED") return res.status(403).json({ error: err.message, code: err.code }); // marked as deceased by their church
     if (isMemberCapacityLimitError(err)) return sendMemberCapacityError(res, err);
     console.error("[profile/church]", err?.message || err, err?.stack);
     res.status(500).json({ error: "Internal server error" });

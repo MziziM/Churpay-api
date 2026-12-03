@@ -57,6 +57,8 @@ import {
 import { createChurchHelpRouter } from "./church-help.js";
 import { createVisitingMembersRouter } from "./visiting-members.js";
 import { createMemberMergeRouter } from "./member-merge.js";
+import { createMemberDeparturesRouter } from "./member-departures.js";
+import { notDepartedSql } from "./member-departures-rules.js";
 import { createMigrationRouter } from "./routes.migrations.js";
 import { createReadinessRouter, validatePlanItems } from "./routes.readiness.js";
 import express from "express";
@@ -22960,6 +22962,7 @@ router.get(
               from members m
               where m.church_id = $1
                 and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+                and ${notDepartedSql("m")}
                 and not exists (
                   select 1
                   from church_household_children c
@@ -22980,6 +22983,7 @@ router.get(
               from members m
               where m.church_id = $1
                 and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+                and ${notDepartedSql("m")}
                 and not exists (
                   select 1
                   from church_member_profiles cp
@@ -35765,6 +35769,8 @@ router.get(
           on mmc.member_id = m.id and mmc.church_id = m.church_id
         where m.church_id = $1
           and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') and m.deleted_at is null
+          -- deceased and left church: shown under Deceased & left (GET /admin/people/departed), not here
+          and ${notDepartedSql("m")}
           ${excludeLinkedChildrenSql}
           and lower(coalesce(p.household_role, '')) <> 'child'
           and (
@@ -35812,6 +35818,8 @@ router.get(
           on p.church_id = m.church_id and p.member_pk = m.id
         where m.church_id = $1
           and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE') and m.deleted_at is null
+          -- deceased and left church: shown under Deceased & left (GET /admin/people/departed), not here
+          and ${notDepartedSql("m")}
           ${excludeLinkedChildrenSql}
           and lower(coalesce(p.household_role, '')) <> 'child'
           and (
@@ -39011,6 +39019,7 @@ router.get("/admin/households/people", requireStaff, requireAdminPortalTabsAny("
         where m.church_id = $1
           and m.deleted_at is null
           and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
+          and ${notDepartedSql("m")}
           and (coalesce(m.full_name, '') ilike $2 escape '\\'
             or coalesce(m.member_id, '') ilike $2 escape '\\'
             or ($4::text is not null and regexp_replace(coalesce(m.phone, ''), '\\D', '', 'g') like '%' || $4::text || '%'))
@@ -42549,6 +42558,7 @@ router.get(
         where m.church_id=$1
           and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')
           and (to_jsonb(m)->>'deleted_at') is null
+          and ${notDepartedSql("m")}
           and ($3 = '' or concat_ws(' ', m.full_name, m.phone, m.email, m.member_id) ilike $4)
         order by m.full_name asc nulls last, m.created_at desc
         limit $2
@@ -57702,7 +57712,8 @@ router.get("/admin/members", requireStaff, requireAdminPortalTabsAny("members"),
         false as "hasPhoto",
       `;
 
-    const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')"];
+    // deceased and left church are not members any more (they are under Deceased & left)
+    const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')", notDepartedSql("m")];
     const params = [churchId];
     let idx = 2;
 
@@ -58906,7 +58917,7 @@ router.get(
       if (!churchId) return;
       const limit = parseChurchLifeLimit(req.query?.limit, 300, 1000);
       const search = String(req.query?.search || "").trim();
-      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')"];
+      const where = ["m.church_id = $1", "coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')", notDepartedSql("m")];
       const params = [churchId];
       let idx = 2;
       if (search) {
@@ -61104,6 +61115,13 @@ const visitingMembersRouter = createVisitingMembersRouter({
 router.use(visitingMembersRouter);
 
 router.use(createMemberMergeRouter({ db, guards: [requireChurchLifeStaff, requireAdminPortalTabsAny("operations", "members"), requireChurchLifePermission("profiles.write")] }));
+// Deceased and left church (founder 2026-12-03): the same guards as editing a member's profile
+// (PUT /admin/church-life/member-profiles/:memberPk); a person with a church role is changed to member first.
+router.use(createMemberDeparturesRouter({
+  db,
+  guards: [requireChurchLifeStaffStarter, requireAdminPortalTabsAny("operations", "members"), requireChurchLifeStarter, requireChurchLifePermission("profiles.write")],
+  isStaffRole: (role) => isChurchStaffRole(role) && normalizeChurchStaffRole(role) !== "member",
+}));
 router.use(createReadinessRouter({ db, requireAuth, staff: requireChurchLifeStaff, permission: requireChurchLifePermission, growth: requireChurchGrowthActive }));
 
 router.use(createSupportContinuityRouter({db,requireAdmin}));

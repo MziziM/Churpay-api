@@ -1,4 +1,5 @@
 import { db } from "./db.js";
+import { notDepartedSql } from "./member-departures-rules.js";
 import { createNotification } from "./notifications.js";
 import { churpayFollowsSql, closeTasksChurpayFollows } from "./visitor-followups.js";
 import { materializeCalendarServicesForChurches } from "./church-calendar.js";
@@ -201,7 +202,8 @@ function buildTagAliases(tag) {
 }
 
 function roleClause(alias = "m") {
-  return `lower(coalesce(${alias}.role, 'member')) in ('member','admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary')`;
+  // every broadcast audience passes here: deceased and left church are never in one (member-departures.js)
+  return `lower(coalesce(${alias}.role, 'member')) in ('member','admin','accountant','finance','pastor','kids_team','connect_group_leader','comms','volunteer','usher','teacher','prayer_team_lead','secretary') and ${notDepartedSql(alias)}`;
 }
 
 function toDateIso(value) {
@@ -464,6 +466,7 @@ async function listAudienceFirstTimeVisitors(churchId, limit) {
     left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
     where m.church_id = $1
       and lower(coalesce(m.role, 'member')) = 'member'
+      and ${notDepartedSql("m")}
       and ${VISITOR_MEMBER_SQL}
       and fc.first_service_date >= (current_date - interval '30 day')::date
     order by fc.first_service_date desc, m.created_at desc
@@ -614,6 +617,7 @@ export async function listPredictedAtRiskMembers({
       left join giving_rollup g on g.member_pk = m.id
       where m.church_id = $1
         and lower(coalesce(m.role, 'member')) = 'member'
+        and ${notDepartedSql("m")}
         and coalesce(a.previous_attendance, 0) > 0
     ),
     scored as (
@@ -1372,6 +1376,7 @@ export async function previewAutoFollowups({ churchId, sampleLimit = 25 } = {}) 
       left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
       where m.church_id = $1
         and lower(coalesce(m.role, 'member')) = 'member'
+        and ${notDepartedSql("m")}
         and ${VISITOR_MEMBER_SQL}
         and fc.first_service_date >= (current_date - interval '14 day')::date
         -- Churpay follows these up itself (visitor-followups.js): they are not a person's task
@@ -1401,6 +1406,7 @@ export async function previewAutoFollowups({ churchId, sampleLimit = 25 } = {}) 
       join members m on m.id = a.member_pk
       where m.church_id = $1
         and lower(coalesce(m.role, 'member')) = 'member'
+        and ${notDepartedSql("m")}
         and a.checkins > 0
         and a.last_service_date <= (current_date - interval '21 day')::date
       order by a.last_service_date asc, m.created_at desc
@@ -1547,6 +1553,7 @@ async function insertAutoFollowupsByRule({
         left join church_member_profiles p on p.member_pk = m.id and p.church_id = m.church_id
         where m.church_id = $1
           and lower(coalesce(m.role, 'member')) = 'member'
+          and ${notDepartedSql("m")}
           and ${VISITOR_MEMBER_SQL}
           and fc.first_service_date >= (current_date - interval '14 day')::date
           -- Churpay follows these up itself (founder 2026-11-21): no task is opened for a person
@@ -1629,6 +1636,7 @@ async function insertAutoFollowupsByRule({
       join members m on m.id = a.member_pk
       where m.church_id = $1
         and lower(coalesce(m.role, 'member')) = 'member'
+        and ${notDepartedSql("m")}
         and a.checkins > 0
         and a.last_service_date <= (current_date - interval '21 day')::date
         and not exists (

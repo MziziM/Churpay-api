@@ -1,5 +1,6 @@
 import { outboxRetryDelayMs } from "./outbox-retry.js";
 import { db } from "./db.js";
+import { notDepartedSql } from "./member-departures-rules.js";
 import { runServingUnansweredReminders } from "./serving-reminders.js";
 import { createNotification, sendPushForNotification } from "./notifications.js";
 import { dispatchMessage, recordMessagingUsage } from "./messaging-router.js";
@@ -369,7 +370,9 @@ export async function runBirthdayNotifications({ tz } = {}) {
     select m.id, m.full_name as "fullName"
     from members m
     where
-      m.date_of_birth is not null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and m.date_of_birth is not null
       and extract(month from m.date_of_birth) = extract(month from (now() at time zone $1::text)::date)
       and extract(day from m.date_of_birth) = extract(day from (now() at time zone $1::text)::date)
       and not exists (
@@ -432,7 +435,9 @@ export async function runSaturdayCashReminder({ tz } = {}) {
       on c.id = m.church_id
      and coalesce(c.active, true) = true
     where
-      m.church_id is not null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and m.church_id is not null
       and lower(m.role) = 'member'
       and m.deleted_at is null
       -- only people who actually give cash: recorded cash in the app, or a cash gift matched to them, in the last 120 days
@@ -539,7 +544,9 @@ export async function runSaturdayCheckInApologyReminder({ tz } = {}) {
       on ap.service_id = s.id
      and ap.member_pk = m.id
     where
-      m.church_id is not null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and m.church_id is not null
       and lower(m.role) = 'member'
       and ci.id is null
       and ap.id is null
@@ -651,7 +658,9 @@ export async function runSundayMorningServiceReminder({ tz } = {}) {
       on ap.service_id = s.id
      and ap.member_pk = m.id
     where
-      ci.id is null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and ci.id is null
       and ap.id is null
       and not exists (
         select 1
@@ -771,7 +780,9 @@ export async function runDayBeforeServiceReminder({ tz } = {}) {
       on ap.service_id = s.id
      and ap.member_pk = m.id
     where
-      m.church_id is not null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and m.church_id is not null
       and lower(m.role) = 'member'
       and m.deleted_at is null
       and rs.id is null
@@ -892,7 +903,9 @@ export async function runDayBeforeCalendarActivityReminder({ tz } = {}) {
       select m.id, m.full_name as "fullName"
       from members m
       where
-        m.church_id = $1
+        -- deceased and left church get no reminders or wishes from it (member-departures.js)
+        ${notDepartedSql("m")}
+        and m.church_id = $1
         and lower(m.role) = 'member'
         and m.deleted_at is null
         and not exists (
@@ -1145,7 +1158,9 @@ export async function runConnectGroupServiceReminder({ tz } = {}) {
       on ap.service_id = s.id
      and ap.member_pk = m.id
     where
-      m.church_id is not null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and m.church_id is not null
       and ci.id is null
       and ap.id is null
       and not exists (
@@ -1279,7 +1294,9 @@ export async function runLiveServiceCheckInNotifications({ tz } = {}) {
       on ap.service_id = s.id
      and ap.member_pk = m.id
     where
-      ci.id is null
+      -- deceased and left church get no reminders or wishes from it (member-departures.js)
+      ${notDepartedSql("m")}
+      and ci.id is null
       and ap.id is null
       and not exists (
         select 1

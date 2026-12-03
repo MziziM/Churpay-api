@@ -59,7 +59,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const wrap = (fn) => (req, res) =>
   fn(req, res).catch((err) => {
     if (!err?.status) console.error("[passkeys]", err?.message || err, err?.stack);
-    res.status(err?.status || 500).json({ error: err?.status ? err.message : "Something went wrong with the passkey." });
+    res.status(err?.status || 500).json({ error: err?.status ? err.message : "Something went wrong with the passkey.", ...(err?.code === "ACCOUNT_CLOSED" ? { code: err.code } : {}) });
   });
 
 // Who is asking: a super token (owner, rep, staff) or a church admin's member token. Both kinds of portal share this

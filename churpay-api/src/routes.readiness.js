@@ -4,6 +4,10 @@ import { createNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
 import { churAiWrite } from "./routes.ai.js";
 import { remindUnansweredServing } from "./serving-reminders.js";
+import { notDepartedFromSql } from "./member-departures-rules.js";
+
+// deceased and left church (member-departures.js) are not offered for, or added to, rosters and teams
+const NOT_DEPARTED = notDepartedFromSql("members.id", "members.church_id");
 // Any 8-4-4-4-12 hex id: older rows (members especially) carry ids that are not RFC version 1-5.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -281,7 +285,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
       ]);
       if (!ms) throw fail(404, "Team not found on this service.");
       const m = await t.oneOrNone(
-        "select id,member_id from members where id=$1 and church_id=$2 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL'",
+        "select id,member_id from members where id=$1 and church_id=$2 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL' and " + NOT_DEPARTED,
         [id(req.body.memberPk), s.church_id]
       );
       if (!m) throw fail(400, "Choose an active member of this church.");
@@ -317,7 +321,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
     const q = text(req.query.search, 80);
     if (q.length < 2) return res.json({ people: [] });
     const people = await db.manyOrNone(
-      "select id as \"memberPk\",full_name as name from members where church_id=$1 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL' and full_name ilike $2 order by lower(full_name) limit 12",
+      "select id as \"memberPk\",full_name as name from members where church_id=$1 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL' and " + NOT_DEPARTED + " and full_name ilike $2 order by lower(full_name) limit 12",
       [church(req), "%" + q + "%"]
     );
     res.json({ people });
@@ -619,7 +623,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         request.assignment_id,
       ]);
       const m = await t.oneOrNone(
-        "select id,member_id from members where id=$1 and church_id=$2 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL'",
+        "select id,member_id from members where id=$1 and church_id=$2 and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL' and " + NOT_DEPARTED,
         [replacement, church(req)]
       );
       if (!m) throw fail(400, "Choose an active member of this church.");
@@ -1057,7 +1061,7 @@ export function createReadinessRouter({ db, requireAuth, staff, permission, grow
         role = await defaultRole(t, m, req.user.id);
       }
       const people = await t.manyOrNone(
-        "select id,member_id from members where church_id=$1 and id=any($2::uuid[]) and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL'",
+        "select id,member_id from members where church_id=$1 and id=any($2::uuid[]) and deleted_at is null and coalesce(account_type,'PERSONAL')='PERSONAL' and " + NOT_DEPARTED,
         [m.church_id, pks]
       );
       if (people.length !== pks.length) throw fail(400, "Someone you chose is not an active member of this church.");

@@ -10,6 +10,7 @@
 //   comes a second time gets a welcome back the next morning. That is the end: four at most, never a fifth.
 // - A reply of STOP (or Yeka, Emisa) ends every church's WhatsApp messages to that number, and cancels what is waiting.
 import { db } from "./db.js";
+import { notDepartedFromSql } from "./member-departures-rules.js";
 
 const TZ = "Africa/Johannesburg";
 export const KEEP_IN_TOUCH_TEXT_MAX = 400;
@@ -173,7 +174,7 @@ export async function runVisitorFollowups({ dispatchMessage, contentSidFor, appr
             coalesce(mmc.whatsapp_opt_in, false) and mmc.opted_out_at is null as "stillAgrees"
        from visitor_followups f join members m on m.id = f.member_pk join churches c on c.id = f.church_id
        left join member_message_consent mmc on mmc.member_id = f.member_pk and mmc.church_id = f.church_id
-      where f.status = 'PENDING' and f.due_at <= $1 and m.deleted_at is null
+      where f.status = 'PENDING' and f.due_at <= $1 and m.deleted_at is null and ${notDepartedFromSql("f.member_pk", "f.church_id")}
       order by f.due_at limit $2`, [now, limit]);
   let sent = 0, skipped = 0;
   for (const f of due) {

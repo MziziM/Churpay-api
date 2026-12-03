@@ -11,6 +11,7 @@ import { sendViaBulkSms } from "./messaging-bulksms.js";
 import { sendViaTwilio } from "./messaging-twilio.js";
 import { mayUseMessagingCredits, messageCreditBalance } from "./messaging-cap.js";
 import { checkMessagingAlerts } from "./message-packs.js";
+import { departureStopsMessage, openDepartureFor } from "./member-departures-rules.js";
 
 const CHANNELS = new Set(["WHATSAPP", "SMS", "IN_APP"]);
 
@@ -263,6 +264,12 @@ export async function dispatchMessage({
 } = {}) {
   const member = await loadMember(churchId, memberPk);
   if (!member) return { ok: false, reason: "INVALID_MEMBER", channel: null };
+  // Deceased and left church (founder 2026-12-03): this church's WhatsApp, SMS and app messages stop for them; a person
+  // who left still gets a child's check-in and pick-up messages (member-departures-rules.js). Nothing is charged.
+  const departure = await openDepartureFor(db, churchId, member.memberPk).catch(() => null);
+  if (departureStopsMessage(departure, { templateKey })) {
+    return { ok: false, reason: departure.kind === "DECEASED" ? "MEMBER_DECEASED" : "MEMBER_LEFT", channel: null };
+  }
   const channels = (Array.isArray(preferredChannels) ? preferredChannels : ["WHATSAPP", "SMS", "IN_APP"])
     .map(cleanChannel)
     .filter(Boolean);

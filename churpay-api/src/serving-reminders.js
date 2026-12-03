@@ -6,6 +6,7 @@
 import { db } from "./db.js";
 import { createNotification } from "./notifications.js";
 import { dispatchMessage } from "./messaging-router.js";
+import { notDepartedSql } from "./member-departures-rules.js";
 
 const TYPE = "SERVING_REMINDER";
 const dayWord = (iso) =>
@@ -20,7 +21,7 @@ async function unanswered(serviceId, churchId, client = db) {
        join ministry_schedules ms on ms.id = a.schedule_id and ms.status = 'PUBLISHED'
        join church_ministries t on t.id = ms.ministry_id
        join church_services s on s.id = ms.service_id
-       join members m on m.id = a.member_pk and m.deleted_at is null
+       join members m on m.id = a.member_pk and m.deleted_at is null and ${notDepartedSql("m")}
        join churches c on c.id = a.church_id
       where ms.service_id = $1::uuid and a.church_id = $2::uuid and a.status = 'ASSIGNED'
         and not exists (

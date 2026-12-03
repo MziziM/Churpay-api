@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { db } from "./db.js";
+import { accountClosedError, signInClosedFor } from "./member-departures-rules.js";
 
 const isProduction = process.env.NODE_ENV === "production";
 const JWT_SECRET = process.env.JWT_SECRET || (isProduction ? null : "churpay-dev-insecure-secret-change-me");
@@ -343,6 +344,9 @@ export async function signUserToken(member, { expectedSessionVersion } = {}) {
   // Always issue current authority, even when a caller used a partial profile query.
   const current = await loadActiveTokenMember(member?.id);
   if (!current || current.deleted_at) throw new Error("Account unavailable");
+  // every sign-in (password, Google, Apple, passkey, two-factor, biometric refresh) gets its key here: a person their
+  // church marked as deceased gets none (403 ACCOUNT_CLOSED, not 401). Returning them to members lifts it.
+  if (await signInClosedFor(db, current)) throw accountClosedError();
   if (expectedSessionVersion !== undefined && Number(current.session_version || 0) !== Number(expectedSessionVersion)) {
     throw Object.assign(new Error("Your session has ended. Please sign in again."), { code: "SESSION_REVOKED", status: 401 });
   }
