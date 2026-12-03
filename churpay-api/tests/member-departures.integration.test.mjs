@@ -223,6 +223,12 @@ test("departures: mark, list, preview and return on the real API, walled per chu
     );
     await q("insert into ministry_schedule_assignments (church_id, schedule_id, member_pk, ministry_role_id, status) values ($1, $2, $3, $4, 'ASSIGNED')", [churchA.id, schedule.id, leftPk, role.id]);
     await q("insert into ministry_schedule_assignments (church_id, schedule_id, member_pk, ministry_role_id, status) values ($1, $2, $3, $4, 'SERVED')", [churchA.id, pastSchedule.id, leftPk, role.id]);
+    // connect groups: Lerato is in one and leads another, with a request waiting to join a third
+    const [groupIn] = await q("insert into church_groups (church_id, name) values ($1, 'Departure Test Group') returning id", [churchA.id]);
+    const [groupLed] = await q("insert into church_groups (church_id, name, leader_member_pk) values ($1, 'Departure Led Group', $2) returning id", [churchA.id, leftPk]);
+    const [groupAsked] = await q("insert into church_groups (church_id, name) values ($1, 'Departure Asked Group') returning id", [churchA.id]);
+    await q("insert into church_group_members (church_id, group_id, member_pk) values ($1, $2, $3), ($1, $4, $3)", [churchA.id, groupIn.id, leftPk, groupLed.id]);
+    await q("insert into church_group_join_requests (church_id, group_id, member_pk, status) values ($1, $2, $3, 'PENDING')", [churchA.id, groupAsked.id, leftPk]);
 
     const tokenFor = async (churchId) => {
       const [m] = await q("select id::text, coalesce(session_version, 0) sv from members where church_id = $1 and role = 'admin' and deleted_at is null order by created_at, id limit 1", [churchId]);
@@ -277,6 +283,8 @@ test("departures: mark, list, preview and return on the real API, walled per chu
       openFollowups: 1,
       futureRosterSlots: 1,
       volunteerTeams: ["Departure Test Team"],
+      connectGroups: ["Departure Led Group", "Departure Test Group"],
+      groupsTheyLead: ["Departure Led Group"],
       appUser: true,
     });
     // another church cannot see, mark or undo church A's people
@@ -316,9 +324,15 @@ test("departures: mark, list, preview and return on the real API, walled per chu
       followupsClosed: 1,
       rosterSlotsRemoved: 1,
       teamsLeft: ["Departure Test Team"],
+      groupsLeft: ["Departure Led Group", "Departure Test Group"],
+      groupsWithoutLeader: ["Departure Led Group"],
       signedOut: false,
       messagesStopped: true,
     });
+    // connect groups (founder 2026-12-03, "end connect group too"): out of both, the one she led has no leader, her request is withdrawn
+    assert.deepEqual(await q("select active from church_group_members where member_pk = $1 and church_id = $2", [leftPk, churchA.id]), [{ active: false }, { active: false }]);
+    assert.equal((await q("select leader_member_pk from church_groups where id = $1", [groupLed.id]))[0].leader_member_pk, null);
+    assert.equal((await q("select status from church_group_join_requests where group_id = $1 and member_pk = $2", [groupAsked.id, leftPk]))[0].status, "CANCELLED");
     const again = await call(tokens.a, "POST", `admin/people/${leftPk}/departure`, { kind: "DECEASED", date: "2026-11-30" });
     assert.equal(again.status, 422);
     assert.equal(again.json.code, "ALREADY_MARKED");

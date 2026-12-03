@@ -7,3 +7,5 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
+admin GET /api/admin/people/:id/departure-preview   # names their connect groups and the ones they lead (founder 2026-12-03: "end connect group too")
+admin POST /api/admin/people/:id/departure          # reports the groups they were taken out of and any group left without a leader

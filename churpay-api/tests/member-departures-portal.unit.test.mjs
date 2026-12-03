@@ -58,6 +58,10 @@ test("Churpay reports what it did, and names a recurring gift it could not cance
   assert.match(report, /g\.ok === false/);
   assert.match(report, /Could not cancel /);
   assert.match(fn("departureGiftWords"), /toLowerCase\(\)/);
+  // connect groups (founder 2026-12-03, "end connect group too"): named, and a group left without a leader is called out
+  assert.match(report, /'out of ' \+ arrayOf\(done\.groupsLeft\)/);
+  assert.match(report, /needs a new leader/);
+  assert.match(report, /Church Life › Groups/);
 });
 
 test("People › Deceased & left lists them with search and pager; each opens with Return to members", () => {

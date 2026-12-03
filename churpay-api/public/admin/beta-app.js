@@ -14084,6 +14084,10 @@
       if(deceased && p && p.appUser) lines.push(K.row('ob-phone', 'Sign them out of the app', ''));
       var off = p ? [Number(p.futureRosterSlots) ? departureCount(p.futureRosterSlots, 'roster slot', 'roster slots') : '', Number(p.openFollowups) ? departureCount(p.openFollowups, 'open follow-up', 'open follow-ups') : '', arrayOf(p.volunteerTeams).join(', ')].filter(Boolean).join(' · ') : '';
       lines.push(K.row('ob-people', 'Take them off rosters and follow-ups', off));
+      // connect groups (founder 2026-12-03, "end connect group too"); a group they lead is left without a leader
+      var groups = p ? arrayOf(p.connectGroups) : [];
+      var leads = p ? arrayOf(p.groupsTheyLead) : [];
+      if(!p || groups.length) lines.push(K.row('ob-people', 'Take them out of connect groups', groups.map(function(g){ return leads.indexOf(g) >= 0 ? g + ' (leader)' : g; }).join(', ')));
       return lines.join('');
     }
     // the report once it is done: "Thabo Nkosi marked as deceased · 1 recurring gift cancelled · 2 follow-ups closed"
@@ -14097,10 +14101,13 @@
       if(Number(done.followupsClosed)) parts.push(departureCount(done.followupsClosed, 'follow-up', 'follow-ups') + ' closed');
       if(Number(done.rosterSlotsRemoved)) parts.push(departureCount(done.rosterSlotsRemoved, 'roster slot', 'roster slots') + ' removed');
       if(arrayOf(done.teamsLeft).length) parts.push('off ' + arrayOf(done.teamsLeft).join(', '));
+      if(arrayOf(done.groupsLeft).length) parts.push('out of ' + arrayOf(done.groupsLeft).join(', '));
       if(done.signedOut) parts.push('signed out of the app');
       var text = parts.join(' · ');
+      var noLeader = arrayOf(done.groupsWithoutLeader);
+      if(noLeader.length) text += '. ' + noLeader.join(', ') + (noLeader.length === 1 ? ' needs a new leader' : ' need new leaders') + ': choose one in Church Life › Groups.';
       if(failed.length) text += '. Could not cancel ' + failed.map(departureGiftWords).join(', ') + ': follow it up in Finance › Recurring.';
-      return { text:text, failed:failed.length > 0 };
+      return { text:text, failed:failed.length > 0 || noLeader.length > 0 };
     }
     function departureToast(text, long){
       var t = make('div','band cal-toast', text); t.setAttribute('role','status');

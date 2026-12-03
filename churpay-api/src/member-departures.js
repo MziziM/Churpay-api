@@ -63,6 +63,20 @@ async function findPerson(conn, churchId, memberPk, { lock = false } = {}) {
   );
 }
 
+/** The connect groups they are in or lead, by name, with whether they lead it. */
+async function openGroups(conn, churchId, memberPk) {
+  return conn.manyOrNone(
+    `select g.name, bool_or(g.leader_member_pk = $2) as leads
+       from church_groups g
+      where g.church_id = $1
+        and (g.leader_member_pk = $2
+             or exists (select 1 from church_group_members gm where gm.group_id = g.id and gm.church_id = $1 and gm.member_pk = $2 and gm.active))
+      group by g.id, g.name
+      order by g.name, g.id`,
+    [churchId, memberPk]
+  );
+}
+
 async function openGifts(conn, churchId, memberPk) {
   const rows = await conn.manyOrNone(
     `select rg.id, rg.donation_amount as amount, rg.frequency, f.name as "fundName"
@@ -79,7 +93,7 @@ async function openGifts(conn, churchId, memberPk) {
 export async function departurePreview(db, { churchId, memberPk, today = todayInSouthAfrica() }) {
   const person = await findPerson(db, churchId, memberPk);
   if (!person) throw fail(404, "MEMBER_NOT_FOUND", "Member not found in this church.");
-  const [recurring, counts, teams, app] = await Promise.all([
+  const [recurring, counts, teams, app, groups] = await Promise.all([
     openGifts(db, churchId, memberPk),
     db.one(
       `select
@@ -98,6 +112,7 @@ export async function departurePreview(db, { churchId, memberPk, today = todayIn
          from members m where m.id = $1`,
       [memberPk]
     ),
+    openGroups(db, churchId, memberPk),
   ]);
   return {
     member: { memberPk: person.id, name: personName(person) },
@@ -105,6 +120,8 @@ export async function departurePreview(db, { churchId, memberPk, today = todayIn
     openFollowups: Number(counts.followups || 0),
     futureRosterSlots: Number(counts.slots || 0),
     volunteerTeams: teams.map((t) => t.name),
+    connectGroups: groups.map((g) => g.name),
+    groupsTheyLead: groups.filter((g) => g.leads).map((g) => g.name),
     appUser: app.appUser === true,
   };
 }
@@ -204,6 +221,25 @@ export async function markDeparture(db, { churchId, memberPk, actorId, input, is
       );
     }
 
+    // connect groups (founder 2026-12-03, "end connect group too"): they leave every group the way "leave group"
+    // does (routes.group-workspace.js: active false, join requests cancelled). A group they led is left without a
+    // leader, so it never shows a deceased or departed person in charge; the report names it so the church appoints one.
+    const groupsBefore = await openGroups(t, churchId, memberPk);
+    await t.none(
+      "update church_group_members set active = false, updated_by = $3::uuid, updated_at = now() where church_id = $1 and member_pk = $2 and active",
+      [churchId, memberPk, actorId || null]
+    );
+    await t.none(
+      "update church_group_join_requests set status = 'CANCELLED', updated_at = now() where church_id = $1 and member_pk = $2 and status = 'PENDING'",
+      [churchId, memberPk]
+    );
+    await t.none(
+      "update church_groups set leader_member_pk = null, updated_by = $3::uuid, updated_at = now() where church_id = $1 and leader_member_pk = $2",
+      [churchId, memberPk, actorId || null]
+    );
+    const groupsLeft = groupsBefore.map((g) => g.name);
+    const groupsWithoutLeader = groupsBefore.filter((g) => g.leads).map((g) => g.name);
+
     // messages already waiting for them from this church do not go. They are taken out of the queue, not marked
     // FAILED: a failure would raise "delivery failures" on the church's message health page for a stop that was meant.
     // Someone who left keeps what they caused themselves (a receipt, a ticket, their child's check-in).
@@ -239,14 +275,14 @@ export async function markDeparture(db, { churchId, memberPk, actorId, input, is
     const gifts = await openGifts(t, churchId, memberPk);
     await t.none(
       "insert into church_workflow_audit (church_id, actor_id, action, entity_id, details) values ($1, $2, 'MEMBER_DEPARTED', $3, $4::jsonb)",
-      [churchId, actorId || null, memberPk, JSON.stringify({ kind, date, departureId: row.id, followupsClosed: closed.length, rosterSlotsRemoved: slots.length, teamsLeft })]
+      [churchId, actorId || null, memberPk, JSON.stringify({ kind, date, departureId: row.id, followupsClosed: closed.length, rosterSlotsRemoved: slots.length, teamsLeft, groupsLeft, groupsWithoutLeader })]
     );
     const recorder = actorId ? await t.oneOrNone("select full_name from members where id = $1", [actorId]) : null;
     return {
       row,
       gifts,
       recordedByName: recorder ? personName(recorder) : null,
-      done: { followupsClosed: closed.length, rosterSlotsRemoved: slots.length, teamsLeft, signedOut },
+      done: { followupsClosed: closed.length, rosterSlotsRemoved: slots.length, teamsLeft, groupsLeft, groupsWithoutLeader, signedOut },
     };
   });
 
