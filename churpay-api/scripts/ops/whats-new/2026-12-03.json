@@ -4,5 +4,11 @@
     "title": "Mark a member as deceased or left",
     "body": "On a member's page, More has Deceased and Left church. Churpay stops their messages and recurring gifts, and lists them in People.",
     "audience": "ALL"
+  },
+  {
+    "at": "2026-12-03T22:10:00+02:00",
+    "title": "Deceased or left also ends connect groups",
+    "body": "Marking a member as deceased or left now takes them out of their connect groups. A group they led is flagged so you can pick a new leader.",
+    "audience": "ALL"
   }
 ]
