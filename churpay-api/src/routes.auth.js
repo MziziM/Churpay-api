@@ -2764,6 +2764,28 @@ router.post("/register", async (req, res) => {
   }
 });
 
+// Google's answer to the phone app's sign-in comes here (response_mode=form_post), and goes straight back to the app.
+// Replaces Expo's auth.expo.io relay, which lost sign-ins ("Something went wrong trying to finish signing in").
+// Only the app's own scheme is ever the target, and only Google's answer fields are passed on.
+const GOOGLE_RETURN_APP_URL = "churpaydemo://oauth/google";
+const GOOGLE_RETURN_FIELDS = ["id_token", "state", "error", "error_description"];
+function googleReturnToApp(req, res) {
+  const source = { ...(req.query || {}), ...(req.body || {}) };
+  const qs = new URLSearchParams();
+  for (const key of GOOGLE_RETURN_FIELDS) {
+    const value = source[key];
+    if (typeof value === "string" && value) qs.set(key, value.slice(0, 8192));
+  }
+  if (!qs.has("id_token") && !qs.has("error")) qs.set("error", "no_answer");
+  const target = `${GOOGLE_RETURN_APP_URL}?${qs.toString()}`;
+  res.set("Cache-Control", "no-store");
+  res.set("Referrer-Policy", "no-referrer");
+  res.status(302).set("Location", target);
+  res.type("html").send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Churpay</title><body style="font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0"><a href="${target.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" style="font-size:18px;color:#0a8f7e">Back to Churpay</a></body>`);
+}
+router.post("/google/return", googleReturnToApp);
+router.get("/google/return", googleReturnToApp);
+
 router.post("/google/member", async (req, res) => {
   try {
     const mode = String(req.body?.mode || "login")

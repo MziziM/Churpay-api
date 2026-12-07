@@ -598,12 +598,25 @@ const getGoogleExpoProxyStartUrl = ({ projectName, authUrl, returnUrl }) => {
   return `https://auth.expo.io/${normalizedProject}/start?${qs.toString()}`;
 };
 
+const GOOGLE_CHURPAY_APP_RETURN = "churpaydemo://oauth/google";
+const getGoogleChurpayReturnUri = () => {
+  try {
+    const origin = new URL(String(API_BASE_URL || "https://api.churpay.com/api").replace(/\/api\/?$/i, "")).origin;
+    return `${origin}/api/auth/google/return`;
+  } catch (_err) {
+    return "https://api.churpay.com/api/auth/google/return";
+  }
+};
+
 const resolveGoogleAuthRuntimeConfig = () => {
   const ids = getGoogleAuthClientIds();
   const usingExpoGo = isExpoGoRuntime();
   const usingExpoStyleRedirect = hasExpoStyleRedirectRuntime();
   const proxyProjectName = getGoogleProxyProjectName();
   const proxyRedirectUri = getGoogleExpoProxyRedirectUri(proxyProjectName);
+  // Phone apps: Google answers our own page (api.churpay.com/api/auth/google/return), which hands it straight back
+  // to the app. Expo's auth.expo.io relay lost sign-ins (founder 2026-12-07: members could not sign up with Gmail).
+  const churpayReturnUri = getGoogleChurpayReturnUri();
 
   if (usingExpoGo) {
     if (!ids.webClientId) {
@@ -632,13 +645,12 @@ const resolveGoogleAuthRuntimeConfig = () => {
   if (Platform.OS === "ios") {
     // Prefer Expo proxy on native so OAuth callback is stable across OTA/runtime changes.
     // Falls back to native redirect only when proxy config is unavailable.
-    if (ids.webClientId && proxyRedirectUri) {
+    if (ids.webClientId && churpayReturnUri) {
       return {
         enabled: true,
         clientId: ids.webClientId,
-        useProxy: true,
-        redirectUri: proxyRedirectUri,
-        proxyRedirectUri,
+        useChurpayReturn: true,
+        redirectUri: churpayReturnUri,
       };
     }
     if (!ids.iosClientId) {
@@ -662,13 +674,12 @@ const resolveGoogleAuthRuntimeConfig = () => {
   if (Platform.OS === "android") {
     // Prefer Expo proxy on native so OAuth callback is stable across OTA/runtime changes.
     // Falls back to native redirect only when proxy config is unavailable.
-    if (ids.webClientId && proxyRedirectUri) {
+    if (ids.webClientId && churpayReturnUri) {
       return {
         enabled: true,
         clientId: ids.webClientId,
-        useProxy: true,
-        redirectUri: proxyRedirectUri,
-        proxyRedirectUri,
+        useChurpayReturn: true,
+        redirectUri: churpayReturnUri,
       };
     }
     if (!ids.androidClientId) {
@@ -740,11 +751,22 @@ async function requestGoogleIdentityToken() {
     extraParams: {
       nonce: `churpay-${Date.now()}`,
       prompt: "select_account",
+      ...(config.useChurpayReturn ? { response_mode: "form_post" } : {}),
     },
   });
 
   let result = null;
-  if (config.useProxy) {
+  if (config.useChurpayReturn) {
+    const authUrl = await request.makeAuthUrlAsync(GOOGLE_OPENID_DISCOVERY);
+    const browserResult = await WebBrowser.openAuthSessionAsync(authUrl, GOOGLE_CHURPAY_APP_RETURN, {
+      showInRecents: true,
+    });
+    if (browserResult?.type !== "success") {
+      result = { type: browserResult?.type || "dismiss" };
+    } else {
+      result = request.parseReturnUrl(browserResult.url);
+    }
+  } else if (config.useProxy) {
     const authUrl = await request.makeAuthUrlAsync(GOOGLE_OPENID_DISCOVERY);
     const projectName = getGoogleProxyProjectName();
     const returnUrl = AuthSession.makeRedirectUri({
@@ -782,7 +804,7 @@ async function requestGoogleIdentityToken() {
     const oauthError = String(result?.params?.error || result?.errorCode || "").trim();
     const oauthDescription = String(result?.params?.error_description || "").trim();
     if (oauthError === "invalid_request") {
-      if (config.useProxy) {
+      if (config.useProxy || config.useChurpayReturn) {
         const expectedRedirect = String(config.proxyRedirectUri || config.redirectUri || "").trim();
         throw new Error(
           `Google OAuth redirect is not authorized. Add ${expectedRedirect} to Authorized redirect URIs on Google web client ${config.clientId}.`
