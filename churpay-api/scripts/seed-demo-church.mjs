@@ -224,7 +224,7 @@ async function seedChurch(t, church) {
   counts.children = kids.length;
 
   // ---------------------------------------------------------------- funds and a year of giving
-  const fundNames = [["Tithes", "TITHE"], ["Offering", "OFFERING"], ["Building Fund", "BUILDING"], ["Missions", "MISSIONS"]];
+  const fundNames = [["Tithe", "TITHE"], ["General Offering", "OFFERING"], ["Building Fund", "BUILDING"], ["Missions", "MISSIONS"]];
   const funds = {};
   for (const [name, code] of fundNames) {
     const existing = await t.oneOrNone("select id from funds where church_id = $1 and lower(name) = lower($2) limit 1", [churchId, name]);
