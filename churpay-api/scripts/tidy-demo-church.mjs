@@ -229,6 +229,36 @@ async function splitBigGifts(t, churchId, people) {
   }
 }
 
+// the next four Sundays get each demo ministry's published rota (the seed made rotas only for the four Sundays after
+// it ran), so "No team scheduled yet" does not show
+async function fillRotas(t, churchId, people) {
+  if (!(await hasTable(t, "ministry_schedules"))) return say("rotas: table missing, skipped");
+  const ministries = await t.any("select id, name from church_ministries where church_id = $1 and code like 'DEMO-M%' and active is not false order by code", [churchId]);
+  if (!ministries.length) return say("rotas: no demo ministries, skipped");
+  const first = todayDow === 0 ? 0 : 1;
+  const made = [];
+  const rows = [];
+  let cursor = between(0, people.length - 1);
+  for (let w = first; w < first + 4; w += 1) {
+    const service = await ensureService(t, churchId, w, []);
+    for (const m of ministries) {
+      const exists = await t.oneOrNone("select 1 from ministry_schedules where ministry_id = $1 and service_id = $2 limit 1", [m.id, service.id]);
+      if (exists) continue;
+      const roles = await t.any("select id from church_ministry_roles where ministry_id = $1 and active is not false", [m.id]);
+      const scheduleId = (await t.one(
+        "insert into ministry_schedules (church_id, organization_id, ministry_id, service_id, schedule_date, title, notes, status) values ($1,$1,$2,$3,$4,$5,$6,'PUBLISHED') returning id",
+        [churchId, m.id, service.id, service.date, `${m.name} · Sunday`, TAG])).id;
+      for (const r of roles) {
+        const v = people[(cursor += 1) % people.length];
+        rows.push([churchId, churchId, scheduleId, v.id, v.memberId, r.id, w === first ? pick(["CONFIRMED", "CONFIRMED", "CONFIRMED", "ASSIGNED"]) : pick(["CONFIRMED", "ASSIGNED", "ASSIGNED"]), TAG]);
+      }
+      if (!made.includes(service.date)) made.push(service.date);
+    }
+  }
+  if (rows.length) await insertMany(t, "ministry_schedule_assignments", ["church_id", "organization_id", "schedule_id", "member_pk", "member_id", "ministry_role_id", "status", "notes"], rows);
+  say(`rotas: ${made.length ? `${rows.length} people on the rota for ${made.join(", ")}` : "already there"}`);
+}
+
 async function fillSundays(t, churchId, funds, people) {
   const lastGift = await t.oneOrNone("select max(created_at) as at from transactions where church_id = $1 and reference like 'DEMO%' and project_id is null", [churchId]);
   const lastAttendance = await t.oneOrNone("select max(service_date) as d from church_attendance_records where church_id = $1", [churchId]);
@@ -288,6 +318,7 @@ async function main() {
       const funds = await mergeFunds(t, church.id);
       await publishThisSunday(t, church.id);
       await projects(t, church.id, funds, people);
+      await fillRotas(t, church.id, people);
       await splitBigGifts(t, church.id, people);
       await fillSundays(t, church.id, funds, people);
       if (!APPLY) throw Object.assign(new Error("dry run"), { dryRun: true });
