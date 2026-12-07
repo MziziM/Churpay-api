@@ -1855,13 +1855,15 @@
     });
     // A demo or visit whose time has passed (founder 2026-11-16): the rep says what happened (done, moved or a no-show)
     // before doing anything else. The panel comes back until each one is answered; closing it asks again.
+    // Never over an open window (rep 2026-12-07: it kept popping up over the Demo done form while she was typing): the
+    // 5-minute check and the re-ask wait until every form and church window is closed; closing the church asks again.
     var askingWhatHappened=false;
     function askWhatHappened(){
-      if(state.role!=='SALES'||askingWhatHappened) return;
+      if(state.role!=='SALES'||askingWhatHappened||panelStack.length) return;
       askingWhatHappened=true;
       request('/me').then(function(d){
         var list=(d&&d.unresolved)||[]; state.promises=(d&&d.promises)||state.promises||null;
-        if(!list.length){ askingWhatHappened=false; return; }
+        if(!list.length||panelStack.length){ askingWhatHappened=false; return; }
         var p=openPanel('What happened?',list.length===1?'One meeting has passed with nothing logged. Answer it to carry on.':list.length+' meetings have passed with nothing logged. Answer each to carry on.','CRM'); p.focus();
         var answered=false; p.onClose=function(){ askingWhatHappened=false; if(!answered) window.setTimeout(askWhatHappened,400); };
         var card=make('section','card'); var rows=make('div','rows'); card.appendChild(rows); p.shell.appendChild(card);
