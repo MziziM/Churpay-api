@@ -10803,7 +10803,10 @@ function ChurchLifeScreen({ navigation, route }) {
   // the artifact's drawings for each Church Life tool
   const lifeToolIcons = { checkin: "ob-phone", apologies: "ob-cal", prayer: "ob-pray", children: "ob-child", events: "ob-tent", volunteer: "ob-badge", family: "ob-house", household: "ob-profile", calendar: "ob-calendar", help: "ob-medical", testimony: "ob-mic", purchase: "ob-checklist" };
   const lifeToolsAcross = tilesAcross(3, viewportWidth); // new look: three across, as the artifact
-  const lifeToolWidth = Math.floor((tileRowWidth(viewportWidth, ui(32)) - nls(8) * (lifeToolsAcross - 1)) / lifeToolsAcross);
+  // measured row width: the estimate from the screen width ran a few points wide on some phones (Huawei, founder
+  // 2026-12-07 screenshot) and the third tile wrapped, leaving two tiles and a gap
+  const [lifeToolRowWidth, setLifeToolRowWidth] = useState(0);
+  const lifeToolWidth = Math.floor(((lifeToolRowWidth || tileRowWidth(viewportWidth, ui(32))) - nls(8) * (lifeToolsAcross - 1)) / lifeToolsAcross) - (lifeToolRowWidth ? 0 : 1);
   const openLifeTool = (key) => {
     if (key === "family") {
       navigation.navigate("Household");
@@ -12557,7 +12560,7 @@ function ChurchLifeScreen({ navigation, route }) {
             <SunsetEmpty icon="ob-church" title={t("No published service yet")} />
           )}
 
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: nls(8) }}>
+          <View onLayout={(e) => { const w = Math.floor(e.nativeEvent.layout.width); if (w > 0 && Math.abs(w - lifeToolRowWidth) > 1) setLifeToolRowWidth(w); }} style={{ flexDirection: "row", flexWrap: "wrap", gap: nls(8) }}>
             {churchLifeHomeActions.map((item) => (
               <SunsetTile
                 key={item.key}
