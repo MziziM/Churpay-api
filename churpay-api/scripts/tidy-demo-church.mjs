@@ -196,17 +196,37 @@ async function projects(t, churchId, funds, people) {
   if (!fund) return say(`building project "${building.title}": no fund to give to, skipped`);
   const gifts = [];
   let sum = raised;
-  for (let w = -20; w <= 0 && sum < goal; w += 1) {
-    for (let i = 0; i < 14 && sum < goal; i += 1) {
-      const amount = pick([200, 300, 500, 500, 750, 1000, 1000, 1500, 2000, 2500, 5000]);
-      sum += amount;
-      gifts.push({ p: pick(people), fund, amount, at: sunday(w, 9, between(10, 80)), channel: chance(0.75) ? "app" : "web" });
-    }
+  // ordinary gifts (R200–R5 000) on the last 20 Sundays until the goal is reached; never one big gift
+  for (let i = 0; sum < goal && i < 5000; i += 1) {
+    const amount = Math.min(pick([200, 300, 500, 500, 750, 1000, 1000, 1500, 2000, 2500, 5000]), Math.max(200, goal - sum));
+    sum += amount;
+    gifts.push({ p: pick(people), fund, amount, at: sunday(-between(0, 19), 9, between(10, 80)), channel: chance(0.75) ? "app" : "web" });
   }
-  if (sum < goal) gifts.push({ p: pick(people), fund, amount: goal - sum + 500, at: sunday(0, 10, 15), channel: "web" });
   await writeGifts(t, churchId, gifts, () => building.id);
   const now = Number((await t.one("select coalesce(sum(amount),0)::numeric as s from transactions where project_id = $1", [building.id])).s);
   say(`building project "${building.title}": R${raised.toLocaleString("en-ZA")} → R${now.toLocaleString("en-ZA")} of R${target.toLocaleString("en-ZA")} (${gifts.length} gifts)`);
+}
+
+// the first run of this script (2026-12-07) topped the building project up with one R378 400 gift, which showed as
+// "Biggest gift this week". Any demo gift over R20 000 is replaced by ordinary gifts of the same total, same fund and
+// project, spread over the last 20 Sundays.
+async function splitBigGifts(t, churchId, people) {
+  const big = await t.any(
+    "select id, payment_intent_id, fund_id, project_id, amount from transactions where church_id = $1 and reference like 'DEMO%' and amount > 20000", [churchId]);
+  if (!big.length) return say("big gifts: none");
+  for (const b of big) {
+    let left = Number(b.amount);
+    const gifts = [];
+    while (left > 0) {
+      const amount = Math.min(pick([500, 750, 1000, 1000, 1500, 2000, 2500, 5000]), left);
+      left -= amount;
+      gifts.push({ p: pick(people), fund: b.fund_id, amount, at: sunday(-between(1, 20), 9, between(10, 80)), channel: chance(0.75) ? "app" : "web" });
+    }
+    await t.none("delete from transactions where id = $1", [b.id]);
+    if (b.payment_intent_id) await t.none("delete from payment_intents where id = $1 and m_payment_id like 'DEMO-%'", [b.payment_intent_id]);
+    await writeGifts(t, churchId, gifts, () => b.project_id);
+    say(`big gifts: R${Number(b.amount).toLocaleString("en-ZA")} split into ${gifts.length} ordinary gifts`);
+  }
 }
 
 async function fillSundays(t, churchId, funds, people) {
@@ -268,6 +288,7 @@ async function main() {
       const funds = await mergeFunds(t, church.id);
       await publishThisSunday(t, church.id);
       await projects(t, church.id, funds, people);
+      await splitBigGifts(t, church.id, people);
       await fillSundays(t, church.id, funds, people);
       if (!APPLY) throw Object.assign(new Error("dry run"), { dryRun: true });
     });
