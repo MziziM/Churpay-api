@@ -232,15 +232,24 @@ export async function sendPriceChangeNotices({ now = new Date(), client = db, li
 
 // ── A year more on the old price (founder 2026-12-08: "i want to be able to give these churches a year and as i do
 // that it must send them an email telling them that") ───────────────────────────────────────────────────────────────
-// From the church's page (Price › Old price for a year more): a promised church's old price runs twelve months past its
-// current end (or past today, if it has ended); a church with no promise gets the old price for twelve months from
-// today. The notice that the old price is ending is sent again before the new end. The church admin gets an email.
-export async function extendOldPriceByAYear(churchId, { actor = null, note = null, now = new Date(), client = db, send = true } = {}) {
+// From the church's page (Price › Old price for a year): the old price runs twelve months from the day the church
+// starts paying (founder 2026-12-08: "their subscription will be starting in january 2027 it should be until january
+// 2028"): the end of its free period when that is still ahead, otherwise today. A promise already running longer is
+// never shortened. The notice that the old price is ending is sent again before the new end. The admin gets an email.
+export async function oldPriceYearUntil(churchId, { now = new Date(), client = db } = {}) {
   const row = await client.oneOrNone("select until_at from church_price_promises where church_id = $1", [churchId]);
+  const sub = await client.oneOrNone("select trial_ends_at from church_subscriptions where church_id = $1", [churchId]);
+  const t = new Date(now).getTime();
+  const paysFrom = sub?.trial_ends_at && new Date(sub.trial_ends_at).getTime() > t ? new Date(sub.trial_ends_at) : new Date(now);
   const currentEnd = row ? new Date(row.until_at || OLD_PRICE_UNTIL) : null;
-  const from = currentEnd && currentEnd.getTime() > new Date(now).getTime() ? currentEnd : new Date(now);
-  const untilAt = approvalPromiseUntil(from, 12);
-  const why = String(note || "").trim().slice(0, 300) || "Given by Churpay: the old price for a year more";
+  let untilAt = approvalPromiseUntil(paysFrom, 12);
+  if (currentEnd && currentEnd.getTime() > untilAt.getTime()) untilAt = currentEnd;
+  return { row, currentEnd, paysFrom, untilAt };
+}
+
+export async function extendOldPriceByAYear(churchId, { actor = null, note = null, now = new Date(), client = db, send = true } = {}) {
+  const { row, currentEnd, untilAt } = await oldPriceYearUntil(churchId, { now, client });
+  const why = String(note || "").trim().slice(0, 300) || "Given by Churpay: the old price for a year";
   if (row) {
     await client.none(
       `update church_price_promises set until_at = $2, notice_sent_at = null,
@@ -278,7 +287,7 @@ async function sendOldPriceYearEmail(churchId, { untilAt, client = db } = {}) {
     subject: `${r.church_name} keeps its Churpay price until ${until}`,
     recipientName: r.admin_name || "Church admin",
     headline: `Your price stays the same until ${until}`,
-    intro: `Churpay has given ${r.church_name} another year on the price you have now. ${old ? `${PLAN_WORDS[code] || "Your plan"} stays ${rand(old)} ${per}` : "Your plan stays at the old price"} until ${until}. You do not need to do anything.`,
+    intro: `Churpay has given ${r.church_name} a year on the price you were quoted. ${old ? `${PLAN_WORDS[code] || "Your plan"} stays ${rand(old)} ${per}` : "Your plan stays at the old price"} until ${until}. You do not need to do anything.`,
     statusPill: "A YEAR MORE",
     details: [["Church", r.church_name], ...(old ? [["Plan", PLAN_WORDS[code] || code], ["Price", `${rand(old)} ${per}`]] : []), ["Until", until]],
     notes: [

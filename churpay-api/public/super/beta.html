@@ -1454,7 +1454,7 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var pays=s?(' Pays now: '+r(s.priceCents)+(s.priceOverrideActive&&s.priceOverrideEndsAt?' until '+d(s.priceOverrideEndsAt):'')+' (list '+r(s.listPriceCents)+').'):' No paid plan yet.';
     var opts=[{value:'KEEP',label:'Leave it as it is'}];
     if(!p) opts.push({value:'PROMISE',label:'Keep the old prices (they were quoted them)'});
-    opts.push({value:'YEAR',label:p&&p.stage==='OLD'?'Old price for a year more (to '+d((function(x){ x=new Date(x); x.setMonth(x.getMonth()+12); return x; })(p.oldUntil))+', emails the church)':'Old price for a year from today (emails the church)'});
+    opts.push({value:'YEAR',label:'Old price for a year'+(now&&now.yearUntil?' (to '+d(now.yearUntil)+')':'')+', emails the church'});
     opts.push({value:'LARGE',label:'Large church price (1 500+ people, quoted)'});
     var payload=await formModal({
       title:'Price',

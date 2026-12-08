@@ -4544,11 +4544,12 @@ router.get("/churches/:churchId/price", requireSuperOwner, async (req, res) => {
   try {
     const churchId = normalize(req.params.churchId);
     if (!isUuid(churchId)) return res.status(400).json({ error: "Invalid churchId" });
-    const { loadPricePromise } = await import("./price-promise.js");
-    const [promise, subscription] = await Promise.all([loadPricePromise(churchId), loadChurchSubscription(churchId).catch(() => null)]);
+    const { loadPricePromise, oldPriceYearUntil } = await import("./price-promise.js");
+    const [promise, subscription, year] = await Promise.all([loadPricePromise(churchId), loadChurchSubscription(churchId).catch(() => null), oldPriceYearUntil(churchId).catch(() => null)]);
     const plan = subscription ? churchSubscriptionPlanConfig(subscription.planCode) : null;
     return res.json({
       promise,
+      yearUntil: year?.untilAt ? year.untilAt.toISOString() : null,
       subscription: subscription ? {
         planCode: subscription.planCode, status: subscription.status, priceCents: subscription.priceCents,
         listPriceCents: plan?.priceCents || null, priceOverrideEndsAt: subscription.priceOverrideEndsAt || null, priceOverrideActive: !!subscription.priceOverrideActive,
