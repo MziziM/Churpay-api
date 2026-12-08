@@ -94,21 +94,30 @@ async function shot(p) {
   return { ...s, log };
 }
 
-async function walkChurchPortal(browser, base, token, width, out) {
+// Each portal's tabs are shared out over SHARDS browser tabs that walk at once (founder 2026-12-08: the lock took seven
+// minutes, almost all of it this walk, one screen after another). `only` (a set of screen names) walks just those
+// screens: the second and third looks at a screen that differed, instead of the whole walk again.
+export const SHARDS = 4;
+const mine = (i, shard, shards) => i % shards === shard;
+
+async function walkChurchPortal(browser, base, token, width, out, shard = 0, shards = 1, only = null) {
   const p = await page(browser, base, width);
   await p.goto(base + "/admin/beta-sunset.css");
   await p.evaluate((t) => localStorage.setItem("churpay.admin.token", t), token);
   await p.goto(base + "/admin/portal");
   await settle(p, 2500);
   const mains = await p.$$eval("#nav button[data-tab]", (bs) => bs.map((x) => x.dataset.tab)).catch(() => []);
-  if (!mains.length) out.set(`church/-@${width}`, { ...(await shot(p)), bad: ["the portal did not open"] });
-  for (const main of mains) {
+  if (!mains.length && shard === 0) out.set(`church/-@${width}`, { ...(await shot(p)), bad: ["the portal did not open"] });
+  for (const [mi, main] of mains.entries()) {
+    if (!mine(mi, shard, shards)) continue;
+    if (only && ![...only].some((k) => k.startsWith(`church/${main}/`) || k === `church/${main}@${width}`)) continue;
     p._log.length = 0;
     await p.evaluate((m) => document.querySelector(`#nav button[data-tab="${m}"]`)?.click(), main);
     await settle(p);
     const secs = await p.evaluate(() => Array.from((document.querySelector("section.panel.active") || document).querySelectorAll(".section-tabs button[data-section]")).map((x) => x.dataset.section));
     if (!secs.length) { out.set(`church/${main}@${width}`, await shot(p)); continue; }
     for (const sec of secs) {
+      if (only && !only.has(`church/${main}/${sec}@${width}`)) continue;
       p._log.length = 0;
       await p.evaluate((s) => (document.querySelector("section.panel.active") || document).querySelector(`.section-tabs button[data-section="${s}"]`)?.click(), sec);
       await settle(p);
@@ -120,15 +129,18 @@ async function walkChurchPortal(browser, base, token, width, out) {
   await p.context().close();
 }
 
-async function walkOwnerPortal(browser, base, token, width, out) {
+async function walkOwnerPortal(browser, base, token, width, out, shard = 0, shards = 1, only = null) {
   const p = await page(browser, base, width);
   await p.goto(base + "/super/login/");
   await p.evaluate((t) => localStorage.setItem("churpay.super.token", t), token);
   await p.goto(base + "/super/");
   await settle(p, 2500);
   const tabs = await p.evaluate(() => Array.from(document.querySelectorAll("button[id^=super-main-tab-]")).map((e) => e.id));
-  if (!tabs.length) out.set(`owner/-@${width}`, { ...(await shot(p)), bad: ["the owner portal did not open"] });
-  for (const tab of tabs) {
+  if (!tabs.length && shard === 0) out.set(`owner/-@${width}`, { ...(await shot(p)), bad: ["the owner portal did not open"] });
+  for (const [ti, tab] of tabs.entries()) {
+    if (!mine(ti, shard, shards)) continue;
+    const tabName = tab.replace("super-main-tab-", "");
+    if (only && ![...only].some((k) => k.startsWith(`owner/${tabName}/`) || k === `owner/${tabName}@${width}`)) continue;
     p._log.length = 0;
     await p.evaluate((id) => document.getElementById(id)?.click(), tab);
     await settle(p);
@@ -136,6 +148,7 @@ async function walkOwnerPortal(browser, base, token, width, out) {
     const name = tab.replace("super-main-tab-", "");
     if (!pills.length) { out.set(`owner/${name}@${width}`, await shot(p)); continue; }
     for (const pill of pills) {
+      if (only && !only.has(`owner/${name}/${pill.replace("super-section-", "")}@${width}`)) continue;
       p._log.length = 0;
       await p.evaluate((id) => document.getElementById(id)?.click(), pill);
       await settle(p);
@@ -145,9 +158,10 @@ async function walkOwnerPortal(browser, base, token, width, out) {
   await p.context().close();
 }
 
-async function walkPublic(browser, base, joinCode, width, out) {
+async function walkPublic(browser, base, joinCode, width, out, shard = 0, shards = 1, only = null) {
   const p = await page(browser, base, width);
-  for (const [name, address] of PUBLIC_PAGES) {
+  for (const [pi, [name, address]] of PUBLIC_PAGES.entries()) {
+    if (!mine(pi, shard, shards) || (only && !only.has(`public/${name}@${width}`))) continue;
     p._log.length = 0;
     await p.goto(base + address.replace("{joinCode}", joinCode), { waitUntil: "domcontentloaded" }).catch(() => {});
     await settle(p, 900);
@@ -157,15 +171,18 @@ async function walkPublic(browser, base, joinCode, width, out) {
 }
 
 /** Every screen of one copy: Map of "church/finance/reports@1440" → { text, bad, sideways, log }. */
-export async function walk(chromium, base, { adminToken, ownerToken, joinCode, widths = [1440, 390] }) {
+export async function walk(chromium, base, { adminToken, ownerToken, joinCode, widths = [1440, 390], only = null, shards = SHARDS }) {
   const browser = await chromium.launch({ headless: true, channel: "chrome" }).catch(() => chromium.launch({ headless: true }));
   const out = new Map();
+  const at = (w) => !only || [...only].some((k) => k.endsWith(`@${w}`));
+  const has = (prefix) => !only || [...only].some((k) => k.startsWith(prefix));
   try {
-    await Promise.all(widths.flatMap((w) => [
-      walkChurchPortal(browser, base, adminToken, w, out),
-      walkOwnerPortal(browser, base, ownerToken, w, out),
-      walkPublic(browser, base, joinCode, w, out),
-    ]));
+    const n = only ? 1 : shards;
+    await Promise.all(widths.filter(at).flatMap((w) => Array.from({ length: n }, (_, i) => [
+      has("church/") ? walkChurchPortal(browser, base, adminToken, w, out, i, n, only) : null,
+      has("owner/") ? walkOwnerPortal(browser, base, ownerToken, w, out, i, n, only) : null,
+      has("public/") ? walkPublic(browser, base, joinCode, w, out, i, n, only) : null,
+    ]).flat().filter(Boolean)));
   } finally {
     await browser.close().catch(() => {});
   }

@@ -342,8 +342,8 @@ async function main() {
       if (!chromium) screens = "NOT RUN: no browser driver on this Mac (set PR_ROOT)";
       else {
         const opts = { adminToken: tokens["admin+OFFICE"] || tokens.admin, ownerToken: tokens.owner, joinCode: church.join_code };
-        const look = async () => {
-          const [b, a] = await Promise.all([walk(chromium, bases.before, opts), walk(chromium, bases.after, opts)]);
+        const look = async (only = null) => {
+          const [b, a] = await Promise.all([walk(chromium, bases.before, { ...opts, only }), walk(chromium, bases.after, { ...opts, only })]);
           const out = new Map();
           for (const key of new Set([...b.keys(), ...a.keys()])) {
             let ch = screenChanges(b.get(key), a.get(key));
@@ -361,8 +361,9 @@ async function main() {
           return { out, count: a.size };
         };
         let { out, count } = await look();
-        // a screen caught mid-load is not a change: it must differ on three looks in a row
-        for (let n = 0; n < 2 && out.size; n++) { const again = (await look()).out; for (const key of [...out.keys()]) if (!again.has(key)) out.delete(key); }
+        // a screen caught mid-load is not a change: it must differ on three looks in a row. The second and third looks open
+        // only the screens that differed, one at a time and unhurried, not the whole walk again (founder 2026-12-08)
+        for (let n = 0; n < 2 && out.size; n++) { const again = (await look(new Set(out.keys()))).out; for (const key of [...out.keys()]) if (!again.has(key)) out.delete(key); }
         for (const [key, ch] of out) differences.push({ who: "screen", method: "SCREEN", address: key, url: key, kind: "screen", detail: ch.join(" · ") });
         screens = `${count} screens, ${out.size} changed`;
       }

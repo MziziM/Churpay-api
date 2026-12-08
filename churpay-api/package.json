@@ -70,7 +70,8 @@
     "smoke:event-poster-guards-read": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-event-poster-guards-read.mjs",
     "smoke:profile-photo-guards-live": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-profile-photo-guards-live.mjs",
     "smoke:payfast-retirement-guards-read": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-payfast-retirement-guards-read.mjs",
-    "smoke:super-analytics-guards-read": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-super-analytics-guards-read.mjs"
+    "smoke:super-analytics-guards-read": "node --import ./scripts/lib/smoke-demo-guard.mjs scripts/smoke-super-analytics-guards-read.mjs",
+    "release-check": "bash scripts/release-check.sh"
   },
   "engines": {
     "node": "20.x",
