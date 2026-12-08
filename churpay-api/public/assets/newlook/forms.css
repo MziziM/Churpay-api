@@ -135,7 +135,11 @@ body .beta-full-panel.beta-form-panel.is-form .beta-full-title h2{margin:0!impor
 body .beta-full-panel.beta-form-panel.is-form .beta-full-title p{margin:2px 0 0!important;font-size:14px!important;color:var(--muted,#5B6360)!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .page-pill{display:none!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn{width:38px!important;height:38px!important;min-height:0!important;padding:0!important;border-radius:50%!important;border:1px solid var(--line,#E1E4E1)!important;background:var(--card,#fff)!important;font-size:0!important;display:grid!important;place-items:center!important;box-shadow:none!important}
-body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn::before{content:"\2715";font-size:15px;color:var(--ink,#121514)}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn{position:relative!important;line-height:0!important;color:transparent!important;overflow:hidden}
+/* the X drawn over the whole button, so the hidden word "Close" can no longer push it off centre (founder 2026-12-08) */
+body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn::before{content:"\2715";position:absolute;inset:0;display:grid;place-items:center;font-size:15px;line-height:1;color:var(--ink,#121514)}
+body .beta-full-panel.beta-form-panel.is-form .beta-full-actions .btn:focus:not(:focus-visible){outline:none!important}
+body .beta-full-panel.beta-form-panel.is-form .field[hidden]{display:none!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-form-card{margin:0!important;padding:20px 22px 0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important}
 body .beta-full-panel.beta-form-panel.is-form .beta-form-card form{display:grid!important;gap:16px!important;margin:0!important}
 body .beta-full-panel.beta-form-panel.is-form .field{display:flex!important;flex-direction:column!important;gap:6px!important;padding:0!important;background:none!important;border:0!important}

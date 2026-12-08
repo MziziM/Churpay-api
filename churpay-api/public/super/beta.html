@@ -939,7 +939,9 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     if(!panel.hasAttribute('tabindex')) panel.setAttribute('tabindex','-1');
     function focusFirst(){
       var nodes=dialogFocusables(panel);
-      (nodes[0] || panel).focus();
+      // a form opens on its first field, not on the round close button (founder 2026-12-08: the X sat in a focus ring)
+      var field=panel.querySelector('form input:not([type=hidden]):not([disabled]), form select:not([disabled]), form textarea:not([disabled])');
+      (field || nodes[0] || panel).focus();
     }
     function handleKey(ev){
       if(ev.key==='Escape'){
@@ -1172,8 +1174,16 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
         if(field.wide) label.classList.add('field-wide');
         if(field.type!=='checkbox' && typeof field.value!=='undefined' && field.value!==null) input.value=String(field.value);
         if(field.help) label.appendChild(make('small','',field.help));
-        controls.push({ field:field, input:input });
+        controls.push({ field:field, input:input, label:label });
         form.appendChild(label);
+      });
+      // a field shown only for one choice (field.showWhen = { key, value }): the Large church price only for Large
+      controls.forEach(function(c){
+        var w=c.field.showWhen; if(!w) return;
+        var src=controls.filter(function(o){ return (o.field.key||o.field.name)===w.key; })[0];
+        if(!src) return;
+        var sync=function(){ var on=src.input.value===String(w.value); c.label.hidden=!on; c.input.disabled=!on; };
+        src.input.addEventListener('change',sync); sync();
       });
       var formActions=make('div','beta-form-actions');
       var cancel=make('button','btn ghost',opts.cancelText||'Cancel'); cancel.type='button';
@@ -1444,16 +1454,18 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
     var pays=s?(' Pays now: '+r(s.priceCents)+(s.priceOverrideActive&&s.priceOverrideEndsAt?' until '+d(s.priceOverrideEndsAt):'')+' (list '+r(s.listPriceCents)+').'):' No paid plan yet.';
     var opts=[{value:'KEEP',label:'Leave it as it is'}];
     if(!p) opts.push({value:'PROMISE',label:'Keep the old prices (they were quoted them)'});
+    opts.push({value:'YEAR',label:p&&p.stage==='OLD'?'Old price for a year more (to '+d((function(x){ x=new Date(x); x.setMonth(x.getMonth()+12); return x; })(p.oldUntil))+', emails the church)':'Old price for a year from today (emails the church)'});
     opts.push({value:'LARGE',label:'Large church price (1 500+ people, quoted)'});
     var payload=await formModal({
       title:'Price',
       detail:churchName(church)+': '+where+pays,
       submitText:'Save',
-      fields:[{key:'choice',label:'Change',type:'select',value:'KEEP',options:opts},{key:'priceRand',label:'Large church price a month (R, from 4 999)',type:'number',value:''},{key:'note',label:'Note',type:'textarea',value:'',wide:true}]
+      fields:[{key:'choice',label:'Change',type:'select',value:'KEEP',options:opts},{key:'priceRand',label:'Large church price a month (R, from 4 999)',type:'number',value:'',showWhen:{key:'choice',value:'LARGE'}},{key:'note',label:'Note',type:'textarea',value:'',wide:true}]
     });
     if(!payload||payload.choice==='KEEP') return;
-    await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/price',{method:'POST',body:{action:payload.choice,priceRand:payload.priceRand||null,note:payload.note||''}});
-    toast(payload.choice==='PROMISE'?'The church keeps the old prices':'Large church price saved for 24 months');
+    var saved=await apiRequest('/api/super/churches/'+encodeURIComponent(id)+'/price',{method:'POST',body:{action:payload.choice,priceRand:payload.priceRand||null,note:payload.note||''}});
+    toast(payload.choice==='YEAR'?('Old price until '+(saved&&saved.untilWords||'next year')+'. '+(saved&&saved.email&&saved.email.sent?'Emailed '+saved.email.to:'Not emailed: '+((saved&&saved.email&&saved.email.reason)||'no admin email')))
+      :payload.choice==='PROMISE'?'The church keeps the old prices':'Large church price saved for 24 months');
     await openChurchDetail(id);
   }
   async function setPurchaseAddon(){

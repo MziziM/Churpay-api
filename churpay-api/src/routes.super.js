@@ -4567,6 +4567,10 @@ router.post("/churches/:churchId/price", requireSuperOwner, async (req, res) => 
     const pp = await import("./price-promise.js");
     if (action === "PROMISE") {
       await pp.promiseOldPrice(churchId, { source: "OWNER", note: normalize(req.body?.note).slice(0, 500) || "Quoted the old prices", actor: superAdminEmail(req) });
+    } else if (action === "YEAR") {
+      const year = await pp.extendOldPriceByAYear(churchId, { actor: superAdminEmail(req), note: normalize(req.body?.note).slice(0, 300) || null });
+      await recordSuperAudit(req, { action: "price.year", targetType: "church", targetId: churchId, churchId, metadata: { untilAt: year.untilAt, previousUntil: year.previousUntil, emailed: year.email?.sent ? year.email.to : null } });
+      return res.json({ ok: true, untilAt: year.untilAt, untilWords: year.untilWords, email: year.email });
     } else if (action === "LARGE") {
       const priceCents = Math.round(Number(req.body?.priceRand) * 100);
       if (!Number.isFinite(priceCents) || priceCents < 499900) return res.status(400).json({ error: "A Large church price starts at R4 999 a month." });

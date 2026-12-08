@@ -229,3 +229,64 @@ export async function sendPriceChangeNotices({ now = new Date(), client = db, li
   }
   return result;
 }
+
+// ── A year more on the old price (founder 2026-12-08: "i want to be able to give these churches a year and as i do
+// that it must send them an email telling them that") ───────────────────────────────────────────────────────────────
+// From the church's page (Price › Old price for a year more): a promised church's old price runs twelve months past its
+// current end (or past today, if it has ended); a church with no promise gets the old price for twelve months from
+// today. The notice that the old price is ending is sent again before the new end. The church admin gets an email.
+export async function extendOldPriceByAYear(churchId, { actor = null, note = null, now = new Date(), client = db, send = true } = {}) {
+  const row = await client.oneOrNone("select until_at from church_price_promises where church_id = $1", [churchId]);
+  const currentEnd = row ? new Date(row.until_at || OLD_PRICE_UNTIL) : null;
+  const from = currentEnd && currentEnd.getTime() > new Date(now).getTime() ? currentEnd : new Date(now);
+  const untilAt = approvalPromiseUntil(from, 12);
+  const why = String(note || "").trim().slice(0, 300) || "Given by Churpay: the old price for a year more";
+  if (row) {
+    await client.none(
+      `update church_price_promises set until_at = $2, notice_sent_at = null,
+              note = left(concat_ws(' · ', nullif(note, ''), $3::text), 500), updated_at = now() where church_id = $1`,
+      [churchId, untilAt, `${why} (to ${dayWords(untilAt)})`]
+    );
+  } else {
+    await client.none(
+      `insert into church_price_promises (church_id, source, note, created_by, until_at) values ($1, 'OWNER', $2, $3, $4)`,
+      [churchId, `${why} (to ${dayWords(untilAt)})`, actor, untilAt]
+    );
+  }
+  await syncPricePromises({ churchId, now, client });
+  const email = send ? await sendOldPriceYearEmail(churchId, { untilAt, client }) : { sent: false, reason: "not sent" };
+  return { untilAt: untilAt.toISOString(), untilWords: dayWords(untilAt), previousUntil: currentEnd ? currentEnd.toISOString() : null, email };
+}
+
+async function sendOldPriceYearEmail(churchId, { untilAt, client = db } = {}) {
+  const r = await client.oneOrNone(
+    `select c.name as church_name, coalesce(c.is_demo, false) as is_demo, s.plan_code,
+            (select m.email from members m where m.church_id = c.id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_email,
+            (select m.full_name from members m where m.church_id = c.id and lower(m.role) = 'admin' and coalesce(m.email,'') <> '' order by m.created_at limit 1) as admin_name
+       from churches c left join church_subscriptions s on s.church_id = c.id where c.id = $1`,
+    [churchId]
+  );
+  if (!r) return { sent: false, reason: "church not found" };
+  if (r.is_demo) return { sent: false, reason: "demo church" };
+  if (!r.admin_email) return { sent: false, reason: "no admin email" };
+  const [{ sendEmail }, { buildBrandedInfoEmail }] = await Promise.all([import("./email-delivery.js"), import("./email-branding.js")]);
+  const code = String(r.plan_code || "").toUpperCase();
+  const old = OLD_PRICE_CENTS[code];
+  const per = /ANNUAL/.test(code) ? "a year" : "a month";
+  const until = dayWords(untilAt);
+  const message = buildBrandedInfoEmail({
+    subject: `${r.church_name} keeps its Churpay price until ${until}`,
+    recipientName: r.admin_name || "Church admin",
+    headline: `Your price stays the same until ${until}`,
+    intro: `Churpay has given ${r.church_name} another year on the price you have now. ${old ? `${PLAN_WORDS[code] || "Your plan"} stays ${rand(old)} ${per}` : "Your plan stays at the old price"} until ${until}. You do not need to do anything.`,
+    statusPill: "A YEAR MORE",
+    details: [["Church", r.church_name], ...(old ? [["Plan", PLAN_WORDS[code] || code], ["Price", `${rand(old)} ${per}`]] : []), ["Until", until]],
+    notes: [
+      "We will email you 30 days before this price ends, with the price after it.",
+      "Members keep giving without a Churpay fee.",
+      "Questions? Reply to this email or WhatsApp us on 060 870 6840.",
+    ],
+  });
+  await sendEmail({ to: r.admin_email, subject: message.subject, text: message.text, html: message.html, idempotencyKey: `EMAIL:PRICE_YEAR:${churchId}:${new Date(untilAt).toISOString().slice(0, 10)}` });
+  return { sent: true, to: r.admin_email };
+}
