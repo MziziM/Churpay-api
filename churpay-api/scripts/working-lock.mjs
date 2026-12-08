@@ -377,6 +377,14 @@ async function main() {
     // 3. saves, then 4. the lists again
     if (!QUICK) {
       const before = differences.length;
+      // Both copies make this week's services from the weekly schedule now, before any flow checks a child in.
+      // A calendar read makes them, and a read either copy had cached earlier made nothing, so one copy used to
+      // make "Sunday first service" mid-flow and the children went into different services (2026-12-08).
+      const adminWho = tokens["admin+OFFICE"] ? "admin+OFFICE" : "admin";
+      if (tokens[adminWho]) {
+        const year = new Date().getFullYear();
+        await Promise.all([bases.before, bases.after].map((base) => ask(base, { who: adminWho, method: "GET", path: "/api/admin/church-life/calendar", url: `/api/admin/church-life/calendar?year=${year}&_lock=${Date.now()}` }, tokens[adminWho])));
+      }
       for (const flow of flows) {
         const call = async (role, method, address, body) => {
           const who = Object.keys(tokens).find((w) => w === role) || Object.keys(tokens).find((w) => w.startsWith(role));
