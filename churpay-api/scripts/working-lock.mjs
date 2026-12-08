@@ -117,7 +117,10 @@ async function prepare(client, secret) {
 
 function startApi(dir, name, port, secret, routesFile) {
   const blank = Object.fromEntries(["PAYSTACK_SECRET_KEY", "PAYSTACK_PUBLIC_KEY", "PAYFAST_MERCHANT_ID", "PAYFAST_MERCHANT_KEY", "PAYFAST_PASSPHRASE", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM", "TWILIO_SMS_FROM", "BULKSMS_PASSWORD", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "RESEND_API_KEY", "SMTP_PASS", "SMTP_PASSWORD", "EXPO_ACCESS_TOKEN"].map((k) => [k, ""]));
-  const off = Object.fromEntries(["NOTIFICATION_JOBS_ENABLED", "PAYSTACK_RECURRING_JOBS_ENABLED", "WHATSAPP_OUTBOX_ENABLED", "SUBSCRIPTION_JOBS_ENABLED", "GROWTH_SUBSCRIPTION_RETRY_JOBS_ENABLED", "PURCHASE_REMINDERS_ENABLED", "PAYMENT_NOTIFICATION_EMAILS_ENABLED"].map((k) => [k, "false"]));
+  const off = Object.fromEntries(["NOTIFICATION_JOBS_ENABLED", "PAYSTACK_RECURRING_JOBS_ENABLED", "WHATSAPP_OUTBOX_ENABLED", "SUBSCRIPTION_JOBS_ENABLED", "GROWTH_SUBSCRIPTION_RETRY_JOBS_ENABLED", "PURCHASE_REMINDERS_ENABLED", "PAYMENT_NOTIFICATION_EMAILS_ENABLED",
+    // the growth job makes next Sunday's services from the weekly schedule at its own moment in each copy, so the copies
+    // checked children into different services (2026-12-08); the same services still come from the calendar read both get
+    "CHURCH_GROWTH_JOBS_ENABLED"].map((k) => [k, "false"]));
   const child = spawn(process.execPath, ["--import", path.join(apiDir, "tests/walls/block-net.mjs"), "--import", path.join(apiDir, "tests/walls/dump-routes.mjs"), "src/index.js"], {
     cwd: dir,
     env: { ...process.env, ...blank, ...off, JWT_SECRET: secret, DATABASE_URL: dbUrl(name), PORT: String(port), HOST: "127.0.0.1", NODE_ENV: "development", RUNTIME_ROLE: "api", ROUTE_DUMP: routesFile, RATE_LIMIT_MAX: "10000000", CORS_ORIGINS: `http://127.0.0.1:${port}`, PUBLIC_BASE_URL: `http://127.0.0.1:${port}` },
