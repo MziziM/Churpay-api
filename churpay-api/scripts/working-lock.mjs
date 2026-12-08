@@ -347,7 +347,8 @@ async function main() {
           const out = new Map();
           for (const key of new Set([...b.keys(), ...a.keys()])) {
             let ch = screenChanges(b.get(key), a.get(key));
-            if (OWN_LOG_SCREEN.test(key)) ch = ch.filter((line) => !line.startsWith("words changed")); // the owner's error list shows this run's own errors
+            // the owner's error list shows this run's own errors: its words, and how wide its longest line is, change each run
+            if (OWN_LOG_SCREEN.test(key)) ch = ch.filter((line) => !line.startsWith("words changed") && line !== "now scrolls sideways");
             if (ch.length) {
               out.set(key, ch);
               // both versions of the screen's words, side by side, for a person to read

@@ -8,4 +8,3 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* GET /super/portal   # Price pop-up: old price for a year more + emails the church, X centred (founder 2026-12-08)
