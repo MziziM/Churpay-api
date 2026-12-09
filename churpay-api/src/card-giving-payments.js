@@ -305,9 +305,9 @@ export async function listCardPayouts(db, { churchId = null, limit = 50 } = {}) 
 // the owner's Payouts page: "why and churches should see the also"). Its id starts with "wp-" so Details knows it.
 export const CARD_PAYOUT_ID = /^wp-(\d+)$/;
 // WAPPoint's settlement email (2026-11-23): the amount "should appear in your bank account within 24-72 hours". It
-// does not tell us when the bank credits it. The first one (The Great Commission, 2026-11-23) landed the same day,
-// so the founder set it to one day: on its way on the day WAPPoint pays, received from the next day.
-export const CARD_PAYOUT_BANK_DAYS = 1;
+// does not tell us when the bank credits it. The first one (The Great Commission, 2026-11-23) landed the same day.
+// Founder 2026-12-09 ("WAPPoint payment says on its way even paid"): received on the day WAPPoint pays it.
+export const CARD_PAYOUT_BANK_DAYS = 0;
 export function cardPayoutStatus(paidOn, now = new Date()) {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const due = new Date(Date.parse(`${String(paidOn).slice(0, 10)}T12:00:00Z`) + CARD_PAYOUT_BANK_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10);

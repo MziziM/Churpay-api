@@ -214,16 +214,15 @@ test("a WAPPoint payout sits in the Payouts lists of both portals, and its Detai
   assert.match(app, /var feeName = viaWappoint \? 'WAPPoint fees' : 'Paystack fees';/);
 });
 
-// WAPPoint's settlement email, 2026-11-23: the amount "should appear in your bank account within 24-72 hours".
-test("a WAPPoint payout is on its way on the day it is paid, and received from the next day", async () => {
+// Founder 2026-12-09: "WAPPoint payment says on its way even paid" -> received on the day WAPPoint pays it.
+test("a WAPPoint payout is received on the day it is paid", async () => {
   const { cardPayoutRow, cardPayoutStatus } = await import("../src/card-giving-payments.js");
-  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T16:00:00Z")), "PENDING");
-  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T21:59:00Z")), "PENDING"); // 23:59 on the 23rd in South Africa
-  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T22:01:00Z")), "SUCCESS"); // 00:01 on the 24th
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-22T21:59:00Z")), "PENDING"); // 23:59 the day before, in South Africa
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-22T22:01:00Z")), "SUCCESS"); // 00:01 on the 23rd
+  assert.equal(cardPayoutStatus("2026-11-23", new Date("2026-11-23T11:22:00Z")), "SUCCESS");
   const p = { id: "7", paidOn: "2026-11-23", gross: 5130, fee: 174.04, net: 4955.96, sales: 6 };
-  const early = cardPayoutRow(p, new Date("2026-11-23T14:00:00Z"));
-  assert.deepEqual([early.status, early.settlementDate, early.settledAt], ["PENDING", "2026-11-23", null]);
-  assert.equal(cardPayoutRow(p, new Date("2026-11-24T08:00:00Z")).settledAt, "2026-11-23");
+  const row = cardPayoutRow(p, new Date("2026-11-23T14:00:00Z"));
+  assert.deepEqual([row.status, row.settlementDate, row.settledAt], ["SUCCESS", "2026-11-23", "2026-11-23"]);
 });
 
 // Founder 2026-11-23: the three figures over the owner's Payouts list still counted Paystack only.
@@ -243,4 +242,17 @@ test("Card giving shows its payments on the page, not behind a button; card gift
   assert.match(js, /U\.card\('Every card payment',''\)/);
   assert.doesNotMatch(js, /Paid out by WAPPoint/, "payouts live in Money, Payouts now");
   assert.match(await src("public/super/beta.html"), /String\(pick\(t,'channel'\)\|\|''\)==='card_machine'\?'Card machine'/);
+});
+
+// Founder 2026-12-09: "WAPPoint payment says on its way even paid" (all of them: payouts and card gifts).
+test("a card gift WAPPoint approved and paid out is recorded as given, only for its exact amount", async () => {
+  const { paidOutGiftConfirms } = await import("../src/wappoint-check.js");
+  assert.equal(paidOutGiftConfirms({ amount: 150, expected: 150 }), true);
+  assert.equal(paidOutGiftConfirms({ amount: 150.004, expected: 150 }), true);
+  assert.equal(paidOutGiftConfirms({ amount: 150, expected: 200 }), false);
+  assert.equal(paidOutGiftConfirms({ amount: null, expected: 150 }), false);
+  assert.equal(paidOutGiftConfirms({ amount: 0, expected: 0 }), false);
+  const check = await src("src/wappoint-check.js");
+  assert.match(check, /where w\.ckey = \$1 and w\.approved and w\.paid_out_on is not null and pi\.status = 'PENDING' and pi\.channel = 'card_machine'/);
+  assert.match(check, /if \(paidOutGiftConfirms\(g\)\) \{ await confirmGift\(g\);/);
 });

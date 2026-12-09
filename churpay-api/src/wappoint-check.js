@@ -264,7 +264,24 @@ async function giftsNear(db, churchId, from, to) {
 }
 
 // One night's run. Returns what it did, per company.
-export async function runWappointCheck({ db, env = process.env, fetchImpl = fetch, now = new Date(), pauseMs = 1100 } = {}) {
+/** A waiting card gift WAPPoint paid out is confirmed only when the paid-out sale is for the gift's exact amount. */
+export function paidOutGiftConfirms(g) {
+  const cents = (v) => (v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 100));
+  return cents(g?.amount) !== null && cents(g.amount) > 0 && cents(g.amount) === cents(g.expected);
+}
+// Records the gift the way WAPPoint's signed notice does (receipt, giving lists, ledger); a notice arriving later finds
+// the gift already paid.
+async function recordPaidOutGift(g) {
+  const { applyPaymentEvent } = await import("./payments/apply-payment-event.js");
+  const { CARD_MACHINE_PROVIDER, CARD_MACHINE_SOURCE } = await import("./card-machine.js");
+  await applyPaymentEvent({
+    provider: CARD_MACHINE_PROVIDER, intentId: g.id, providerIntentRef: g.reference, providerRef: g.wappointId || g.reference,
+    providerEventId: `paycloud:${g.wappointId || g.reference}:PAID`, status: "PAID", amount: g.expected, churchId: g.churchId,
+    source: CARD_MACHINE_SOURCE, payload: { amount_gross: g.expected }, metadata: { notice: { statusRaw: "PAID_OUT_BY_WAPPOINT" } },
+  });
+}
+
+export async function runWappointCheck({ db, env = process.env, fetchImpl = fetch, now = new Date(), pauseMs = 1100, confirmGift = recordPaidOutGift } = {}) {
   const config = wappointCheckConfig(env);
   if (!config.ready) return { ran: false, reason: config.enabled ? "no token" : "switched off" };
   const companies = await db.any(
@@ -369,6 +386,19 @@ export async function runWappointCheck({ db, env = process.env, fetchImpl = fetc
           result.payouts = (result.payouts || 0) + 1;
         }
         if (pauseMs) await sleep(pauseMs); // 60 calls a minute per token
+      }
+      // A gift the machine approved but whose signed notice never reached Churpay stayed "On its way" for good, even
+      // after WAPPoint paid it into the church's bank (founder 2026-12-09). WAPPoint's own list saying the sale was
+      // approved AND paid out, for the gift's exact amount, is proof enough: the gift is recorded as given.
+      const unconfirmed = await db.any(
+        `select w.wappoint_id as "wappointId", w.amount::float8 as amount, pi.id, pi.church_id as "churchId", pi.m_payment_id as reference,
+                coalesce(pi.amount_gross, pi.amount)::numeric(12,2)::float8 as expected
+           from wappoint_transactions w join payment_intents pi on pi.id = w.payment_intent_id
+          where w.ckey = $1 and w.approved and w.paid_out_on is not null and pi.status = 'PENDING' and pi.channel = 'card_machine'`,
+        [ckey]
+      );
+      for (const g of unconfirmed) {
+        if (paidOutGiftConfirms(g)) { await confirmGift(g); result.confirmed = (result.confirmed || 0) + 1; }
       }
       await db.none(
         `update wappoint_sync_state set watermark = coalesce($2, watermark), last_run_at = now(), last_count = $3, last_error = null where ckey = $1`,
