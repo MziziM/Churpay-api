@@ -148,7 +148,8 @@ export function unordered(text) {
     if (v && typeof v === "object") return Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])]));
     return v;
   };
-  try { return JSON.stringify(sort(JSON.parse(text))); } catch { return String(text).split("\n").sort().join("\n"); }
+  // a page's table rows count as lines too: two gifts made in the same minute print in either order (2026-12-09)
+  try { return JSON.stringify(sort(JSON.parse(text))); } catch { return String(text).split(/\n|(?=<tr[\s>])/).sort().join("\n"); }
 }
 
 /** After the saves: the answer with ids, times, references and words taken out, and every list sorted. */
