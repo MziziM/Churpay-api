@@ -8,5 +8,8 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-owner GET /api/super/payouts   # WAPPoint payouts say Received, not On its way (founder 2026-12-10)
-* SCREEN owner/1/0-tab-*   # Money: WAPPoint payouts Received, so the Payouts count no longer counts them (founder 2026-12-10)
+* SCREEN church/home*   # Giving performance is a line graph that fills its tile (founder 2026-12-10)
+* SCREEN church/giving/overview*   # Money in and out and Giving by week are line graphs (founder 2026-12-10)
+* SCREEN church/life/attendance*   # Sunday attendance is a line graph (founder 2026-12-10)
+* SCREEN church/life/insights*   # attendance is a line graph (founder 2026-12-10)
+* SCREEN church/reports/*   # Reports charts are lines, no columns (founder 2026-12-10)

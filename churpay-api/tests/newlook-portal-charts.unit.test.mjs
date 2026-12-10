@@ -7,11 +7,13 @@ import test from "node:test";
 const read = (p) => readFile(new URL(`../public/admin/${p}`, import.meta.url), "utf8");
 const [css, sunset, reports] = await Promise.all([read("beta-sunset.css"), read("beta-sunset.js"), read("beta-reports.js")]);
 
-test("column bars are slim and centred on every page, never as wide as the card", () => {
-  assert.match(sunset, /'<div class="bars" style="--n:' \+ slots \+ '">'/);
-  assert.match(sunset, /<div class="bars-l" style="--n:' \+ slots \+ '">'/);
-  assert.match(css, /\.bars\[style\*="--n"\] > i\{width:min\(36px,56%\)!important;flex:none\}/);
-  assert.match(css, /\.bars i\{background:var\(--art-light\)!important;border-radius:4px 4px 0 0!important/);
+test("church portal graphs are lines that fill their tile, never columns (founder 2026-12-10)", async () => {
+  assert.ok(!/class="bars/.test(sunset), "no column chart left on the portal pages");
+  assert.match(sunset, /function barsOf\(series, label, value, fmt\) \{\n\s+return lineChart\(/);
+  assert.match(reports, /if \(spec\.bars\) \{ spec = Object\.assign\(\{\}, spec, \{ bars: false, stack: false/);
+  assert.match(reports, /var H = printing \? base : Math\.max\(base, Math\.floor\(host\.clientHeight \|\| 0\)\);/);
+  const rcss = await (await import("node:fs/promises")).readFile(new URL("../public/admin/beta-reports.css", import.meta.url), "utf8");
+  assert.match(rcss, /\.card:has\(> \.rp-chart\)\{display:flex;flex-direction:column\}/);
 });
 
 test("report bars stand on the baseline, rounded at the top only", () => {

@@ -21,15 +21,13 @@ test("the server gives money in and out by month, by the same rules as the per-b
   assert.match(body, /net: round\(moneyIn - moneyOut\)/);
 });
 
-test("Finance overview draws Money in and out: three figures and two bars a month", async () => {
+test("Finance overview draws Money in and out: three figures and two lines a month (founder 2026-12-10: lines, not columns)", async () => {
   const sunset = await read("../public/admin/beta-sunset.js");
   const overview = sunset.slice(sunset.indexOf("function financeOverview() {"), sunset.indexOf("function branchesOn()"));
   assert.match(overview, /inOutCard\(\) \+ '<\/div>' \+\n\s+'<div class="nv-grid hy2">' \+\n\s+card\('', 'Giving by week'/);
   const card = sunset.slice(sunset.indexOf("function inOutCard() {"), sunset.indexOf("function financeOverview() {"));
   assert.match(card, /card\('', 'Money in and out', 'Last 12 months', figKpis\(\[/);
   for (const word of ["'Money in'", "'Money out'", "'Net'"]) assert.ok(card.includes(word), word);
-  assert.match(card, /class="bars duo" style="--n:' \+ \(months\.length \* 2\)/);
-  const css = await read("../public/admin/beta-sunset.css");
-  assert.match(css, /\.bars\.duo > i\.in\{[^}]*var\(--chart-data,#09A895\)/);
-  assert.match(css, /\.bars\.duo > i\.out\{[^}]*var\(--chart-data-mid,#9ED9CF\)/);
+  assert.match(card, /lineChart\(months\.map\(name\), \[\{ name: 'Money in', color: '--chart-data'[^\]]*\{ name: 'Money out', color: '--chart-data-dark'[^\]]*dash: true \}\], 'money'/);
+  assert.ok(!card.includes('class="bars'), 'no columns');
 });
