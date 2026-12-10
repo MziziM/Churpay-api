@@ -189,12 +189,6 @@
 
 
   /* ---------- Website: churpay.com traffic drawn out (founder 2026-09-29: "google analytics is not visual enough") ---------- */
-  function hbars(rows, fmt) {
-    var max = Math.max.apply(null, rows.map(function (r) { return r.value; }).concat([1]));
-    return '<div class="hb">' + rows.map(function (r, i) {
-      return '<div class="hb-row"><span class="hb-l" title="' + esc(r.label) + '">' + esc(r.label) + '</span><span class="hb-t"><i style="width:' + Math.max(2, Math.round(r.value / max * 100)) + '%' + (i === 0 ? ';background:var(--chart-data)' : '') + '"></i></span><b class="num">' + esc(fmt(r.value)) + '</b></div>';
-    }).join('') + '</div>';
-  }
   // A line chart that answers back (founder 2026-12-10: "the graphs must be responsive not stale"): move over it or
   // tap it and a line, dots and a label show that day's figures; leave or tap elsewhere and the peak shows again.
   // names: [one, many] for the solid line, then [one, many] for the dashed one, then a word before the date.
@@ -203,7 +197,7 @@
     var max = Math.max.apply(null, pts.concat(pts2).concat([1])); var n = Math.max(pts.length - 1, 1);
     var x = function (i) { return P + i * (W - P * 2) / n; }, y = function (v) { return H - P - v / max * (H - P * 2); };
     var line = function (arr) { return arr.map(function (v, i) { return (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); }).join(' '); };
-    var label = function (d) { var t = K.dt(d.date); return t ? t.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getMonth()] : ''; };
+    var label = function (d) { if (d.label) return d.label; var t = K.dt(d.date); return t ? t.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getMonth()] : ''; };
     var ticks = pts.length ? [0, Math.floor(n / 2), n] : [];
     var peak = pts.indexOf(Math.max.apply(null, pts.concat([0])));
     var nm = names || (key2 ? ['visitor', 'visitors', 'new visitor', 'new visitors'] : ['', '']);
@@ -271,19 +265,20 @@
   }
   function columns(items, fmt, aria) {
     // a few columns get a narrower drawing so their words stay readable in a narrow card
-    var n = items.length || 1, W = Math.min(640, Math.max(320, n * 128)), H = n <= 3 ? 150 : 210, T = 44, B = 28, gap = 18, cw = Math.min(90, (W - gap * (n + 1)) / n), start = (W - (cw * n + gap * (n - 1))) / 2;
+    // f: wide drawings shrink more on screen, so their words are drawn larger to land at the same size
+    var n = items.length || 1, W = Math.min(640, Math.max(320, n * 128)), f = Math.max(1, W / 440), H = n <= 3 ? 150 : 210, T = 44 * f, B = 28 * f, gap = 18, cw = Math.min(90, (W - gap * (n + 1)) / n), start = (W - (cw * n + gap * (n - 1))) / 2;
     var max = Math.max.apply(null, items.map(function (x) { return num(x.value); }).concat([1]));
-    var short = function (t) { t = String(t || ''); var room = Math.max(6, Math.floor((cw + gap - 4) / 6.2)); return t.length > room ? t.slice(0, room - 1) + '\u2026' : t; };
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin-top:10px;touch-action:pan-y" role="img" aria-label="' + esc(aria) + '" data-cols>' +
+    var short = function (t) { t = String(t || ''); var room = Math.max(6, Math.floor((cw + gap - 4) / (6.2 * f))); return t.length > room ? t.slice(0, room - 1) + '\u2026' : t; };
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:' + Math.round(W * 1.5) + 'px;height:auto;display:block;margin:10px auto 0;touch-action:pan-y" role="img" aria-label="' + esc(aria) + '" data-cols data-f="' + f.toFixed(2) + '">' +
       '<line x1="0" x2="' + W + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="var(--line)"/>' +
       items.map(function (x, i) {
         var h = Math.max(3, num(x.value) / max * (H - T - B)), cx = start + i * (cw + gap);
         return '<g data-col-t="' + esc(x.label + ' · ' + fmt(x.value) + (x.note ? ' · ' + x.note : '')) + '" style="cursor:pointer"><rect x="' + cx.toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="6" fill="' + (x.color || (i === 0 ? 'var(--chart-data)' : 'var(--chart-data-mid)')) + '"/>' +
           '<rect x="' + cx.toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + (H - B) + '" fill="transparent"/>' +
-          '<text x="' + (cx + cw / 2).toFixed(1) + '" y="' + (H - B - h - 7).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">' + esc(fmt(x.value)) + '</text>' +
-          '<text x="' + (cx + cw / 2).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + esc(short(x.label)) + '</text></g>';
+          '<text x="' + (cx + cw / 2).toFixed(1) + '" y="' + (H - B - h - 7 * f).toFixed(1) + '" text-anchor="middle" font-size="' + (13 * f).toFixed(1) + '" font-weight="600" fill="var(--ink)">' + esc(fmt(x.value)) + '</text>' +
+          '<text x="' + (cx + cw / 2).toFixed(1) + '" y="' + (H - 9 * f).toFixed(1) + '" text-anchor="middle" font-size="' + (11 * f).toFixed(1) + '" fill="var(--muted)">' + esc(short(x.label)) + '</text></g>';
       }).join('') +
-      '<g class="col-tip" style="display:none" pointer-events="none"><rect y="2" height="20" rx="10" fill="var(--ink)"/><text y="16" font-size="11.5" fill="var(--card)" text-anchor="middle"></text></g></svg>';
+      '<g class="col-tip" style="display:none" pointer-events="none"><rect y="2" height="' + (20 * f).toFixed(1) + '" rx="' + (10 * f).toFixed(1) + '" fill="var(--ink)"/><text y="' + (2 + 14 * f).toFixed(1) + '" font-size="' + (11.5 * f).toFixed(1) + '" fill="var(--card)" text-anchor="middle"></text></g></svg>';
   }
   if (!window.__dnListen) {
     window.__dnListen = true;
@@ -295,7 +290,7 @@
       if (slice) { var svg = slice.ownerSVGElement; svg.querySelector('.dn-b').textContent = slice.getAttribute('data-dn-b'); svg.querySelector('.dn-s').textContent = slice.getAttribute('data-dn-s'); Array.prototype.forEach.call(svg.querySelectorAll('circle[data-dn-b]'), function (c) { c.style.opacity = c === slice ? '' : '.35'; }); }
       if (col) {
         var sv = col.ownerSVGElement, tip = sv.querySelector('.col-tip'), txt = tip.querySelector('text'), bg = tip.querySelector('rect'), bar = col.querySelector('rect');
-        var label = col.getAttribute('data-col-t'), vw = sv.viewBox.baseVal.width, tw = label.length * 6.3 + 20, cx = Math.max(tw / 2 + 2, Math.min(vw - tw / 2 - 2, +bar.getAttribute('x') + +bar.getAttribute('width') / 2));
+        var label = col.getAttribute('data-col-t'), vw = sv.viewBox.baseVal.width, ff = +(sv.getAttribute('data-f') || 1), tw = (label.length * 6.3 + 20) * ff, cx = Math.max(tw / 2 + 2, Math.min(vw - tw / 2 - 2, +bar.getAttribute('x') + +bar.getAttribute('width') / 2));
         txt.textContent = label; txt.setAttribute('x', cx); bg.setAttribute('x', cx - tw / 2); bg.setAttribute('width', tw); tip.style.display = '';
         Array.prototype.forEach.call(sv.querySelectorAll('[data-col-t]'), function (g) { g.querySelector('rect').style.opacity = g === col ? '' : '.45'; });
       }
@@ -323,32 +318,34 @@
     var ga = a.ga4 || {}, s = ga.summary || {}, eng = ga.engagement || {}, it = (a.internal && a.internal.totals) || {};
     if (!ga.configured || ga.error && !arr(ga.trend).length) return subview('<div class="rows">' + row('ob-globe', 'Google Analytics is not connected', ga.error || 'Set it up under Admin › Settings', 'wait', 'Set up') + '</div>');
     var days = arr(ga.trend);
+    // Redrawn 2026-12-10 like Growth › App (founder: "do the same website and crm"): each figure against the days
+    // before, the steps from visit to church as columns, where visitors come from and what they use as rings.
+    var pv = ga.previous || null;
+    var vs = function (cur, prev) { if (!pv) return ''; if (!prev) return cur ? 'new this period' : ''; var d = Math.round((num(cur) - num(prev)) / num(prev) * 100); return (d > 0 ? 'up ' + d + '%' : d < 0 ? 'down ' + (-d) + '%' : 'same as') + ' on the ' + (days.length || 30) + ' days before'; };
     var mins = Math.floor(num(eng.averageSessionSeconds) / 60), secs = Math.round(num(eng.averageSessionSeconds) % 60);
-    var kpi = function (v, l) { return '<div class="wk"><b class="num">' + esc(v) + '</b><span>' + esc(l) + '</span></div>'; };
-    var kpis = '<div class="wks">' + kpi(count(s.activeUsers), 'visitors') + kpi(count(s.newUsers), 'new visitors') + kpi(count(s.sessions), 'visits') + kpi(count(s.pageViews), 'pages viewed') +
-      (ga.engagement ? kpi(mins + 'm ' + String(secs).padStart(2, '0') + 's', 'average visit') + kpi(Math.round(num(eng.engagementRate) * 100) + '%', 'stayed and read') : '') + '</div>';
+    var kpi = function (v, l, d) { return '<div class="wk"><b class="num">' + esc(v) + '</b><span>' + esc(l) + '</span>' + (d ? '<span style="display:block;margin-top:2px">' + esc(d) + '</span>' : '') + '</div>'; };
+    var kpis = '<div class="wks">' + kpi(count(s.activeUsers), 'visitors', vs(s.activeUsers, pv && pv.activeUsers)) + kpi(count(s.newUsers), 'new visitors', vs(s.newUsers, pv && pv.newUsers)) + kpi(count(s.sessions), 'visits', vs(s.sessions, pv && pv.sessions)) + kpi(count(s.pageViews), 'pages viewed', vs(s.pageViews, pv && pv.pageViews)) +
+      (ga.engagement ? kpi(mins + 'm ' + String(secs).padStart(2, '0') + 's', 'average visit', num(eng.pagesPerSession) ? (Math.round(num(eng.pagesPerSession) * 10) / 10) + ' pages a visit' : '') + kpi(Math.round(num(eng.engagementRate) * 100) + '%', 'stayed and read') : '') + '</div>';
     var visitors = num(s.activeUsers), demos = num(it.demoBookings), signups = num(it.trialStarts);
     var pct = function (a_, b_) { return b_ ? (Math.round(a_ / b_ * 1000) / 10) + '%' : '-'; };
-    var funnel = hbars([{ label: 'Visited churpay.com', value: visitors }, { label: 'Booked a demo', value: demos }, { label: 'Started church sign-up', value: signups }], count) +
+    var funnel = columns([{ label: 'Visited', value: visitors }, { label: 'Booked a demo', value: demos, note: pct(demos, visitors) + ' of visitors' }, { label: 'Started sign-up', value: signups, note: pct(signups, visitors) + ' of visitors' }], count, 'From visit to church') +
       '<div class="fine" style="margin-top:6px">' + esc(pct(demos, visitors) + ' of visitors booked a demo · ' + pct(signups, visitors) + ' started signing a church up') + '</div>';
-    var totalDev = arr(ga.devices).reduce(function (t, d) { return t + num(d.activeUsers); }, 0) || 1;
     var devWord = { mobile: 'Phone', desktop: 'Computer', tablet: 'Tablet' };
-    var devBar = '<div class="dev">' + arr(ga.devices).map(function (d, i) { return '<i style="width:' + (num(d.activeUsers) / totalDev * 100).toFixed(1) + '%;background:' + ['var(--chart-data)', 'var(--chart-data-mid)', 'var(--chart-data-soft)'][i % 3] + '"></i>'; }).join('') + '</div>' +
-      '<div class="dev-l">' + arr(ga.devices).map(function (d, i) { return '<span><em style="background:' + ['var(--chart-data)', 'var(--chart-data-mid)', 'var(--chart-data-soft)'][i % 3] + '"></em>' + esc((devWord[String(d.device).toLowerCase()] || d.device) + ' ' + Math.round(num(d.activeUsers) / totalDev * 100) + '%') + '</span>'; }).join('') + '</div>';
-    var pages = hbars(arr(ga.topPages).slice(0, 7).map(function (p) { return { label: p.pagePath === '/' ? 'Home page' : p.pagePath, value: num(p.pageViews) }; }), count);
-    var chTotal = arr(ga.channels).reduce(function (t, c) { return t + num(c.sessions); }, 0) || 1;
-    var channels = hbars(arr(ga.channels).slice(0, 6).map(function (c) { return { label: c.channel, value: num(c.sessions) }; }), function (v) { return Math.round(v / chTotal * 100) + '%'; });
-    var cities = hbars(arr(ga.cities).filter(function (c) { return c.city !== '(not set)'; }).slice(0, 8).map(function (c) { return { label: c.city + (c.region ? ' · ' + c.region : ''), value: num(c.activeUsers) }; }), count);
+    var devices = ring(arr(ga.devices).map(function (d) { return { label: devWord[String(d.device).toLowerCase()] || label(d.device), value: num(d.activeUsers) }; }), 'visitors');
+    var pages = arr(ga.topPages).slice(0, 7).map(function (p_) { return { label: p_.pagePath === '/' ? 'Home page' : p_.pagePath, value: num(p_.pageViews), note: count(p_.activeUsers) + ' visitors' }; });
+    var chs = arr(ga.channels).slice(0, 6), chOther = arr(ga.channels).slice(6).reduce(function (t, c) { return t + num(c.sessions); }, 0);
+    var channels = ring(chs.slice(0, 3).map(function (c) { return { label: c.channel, value: num(c.sessions) }; }).concat(chs.length > 3 || chOther ? [{ label: 'Other', color: 'var(--muted)', value: chs.slice(3).reduce(function (t, c) { return t + num(c.sessions); }, 0) + chOther }] : []), 'visits', 'Organic search is Google; Direct is typed in or from WhatsApp; Referral is other websites');
+    var cities = arr(ga.cities).filter(function (c) { return c.city !== '(not set)'; }).slice(0, 8).map(function (c) { return { label: c.city, value: num(c.activeUsers), note: c.region || '' }; });
     var open = ga.links && ga.links.reportsUrl ? '<a class="chip" href="' + esc(ga.links.reportsUrl) + '" target="_blank" rel="noopener" style="margin-top:10px;display:inline-flex">Open Google Analytics</a>' : '';
-    return subview(ANALYTIC_CSS +
-      kpis +
+    var plain = function (title, sub, inner) { return '<section class="card sunset"><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + inner + '</section>'; };
+    return subview(ANALYTIC_CSS + kpis +
       '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' +
-      card('', 'Visitors each day', 'Last ' + (days.length || 30) + ' days · solid all visitors, dashed new ones', areaChart(days, 'activeUsers', 'newUsers') + open) +
-      card('', 'From visit to church', 'The last ' + (days.length || 30) + ' days', funnel) +
-      card('', 'Pages people read', 'Most viewed', pages || '<div class="fine">No pages yet</div>') +
-      card('', 'Where they come from', 'Share of visits', (channels || '<div class="fine">No data yet</div>') + '<div class="fine" style="margin-top:8px">Organic search is Google; Direct is typed in or from WhatsApp; Referral is other websites.</div>') +
-      card('', 'Where they are', 'Visitors by city', cities || '<div class="fine">No city data yet</div>') +
-      card('', 'What they use', 'Visitors by device', devBar) +
+      plain('Visitors each day', 'Last ' + (days.length || 30) + ' days · solid all visitors, dashed new ones', areaChart(days, 'activeUsers', 'newUsers', 'Visitors each day', ['visitor', 'visitors', 'new visitor', 'new visitors']) + open) +
+      plain('From visit to church', 'The last ' + (days.length || 30) + ' days', funnel) +
+      plain('Pages people read', 'Most viewed', pages.length ? columns(pages, count, 'Pages people read') : '<div class="fine">No pages yet</div>') +
+      plain('Where they come from', 'Share of visits', arr(ga.channels).length ? channels : '<div class="fine">No data yet</div>') +
+      plain('Where they are', 'Visitors by city', cities.length ? columns(cities, count, 'Visitors by city') : '<div class="fine">No city data yet</div>') +
+      plain('What they use', 'Visitors by device', arr(ga.devices).length ? devices : '<div class="fine">No data yet</div>') +
       '</div>');
   }
 
@@ -395,14 +392,14 @@
     var problems = [[p, 'Android (Google Play)'], [s, 'iPhone (App Store)']].filter(function (x) { return !reading(x[0]) || x[0].lastError; })
       .map(function (x) { var st = x[0]; return row('ob-bell', x[1] + ' downloads are not coming in', st.lastError || (arr(st.missing).length ? 'The server is missing the App Store Connect ' + arr(st.missing).join(', ') : 'Not connected yet'), 'wait', 'Waiting'); }).join('');
     var updated = [p, s].filter(reading).map(function (st) { return st.lastOkAt; }).filter(Boolean).sort()[0];
-    var kinds = plainCard('Android, Huawei and iPhone', 'Last 30 days · touch a slice',
+    var kinds = plainCard('Android, Huawei and iPhone', 'Last 30 days',
       '<div class="fine">Downloads</div>' + ring([{ label: 'Android', value: reading(p) ? num(p.last30) : 0 }, { label: 'iPhone', value: reading(s) ? num(s.last30) : 0, color: SHADES[2] }], 'downloads', (reading(s) ? '' : 'iPhone numbers are not in yet · ') + 'Huawei AppGallery does not send its numbers to Churpay yet') +
       '<div class="fine" style="margin-top:14px">Opened the app</div>' + ring([{ label: 'Android', value: num(android.active30) }, { label: 'Huawei', value: num(huawei.active30) }, { label: 'iPhone', value: num(iphone.active30) }], 'people') +
       (problems ? '<div class="rows" style="margin-top:12px">' + problems + '</div>' : '') +
       (updated ? '<div class="fine" style="margin-top:12px">' + esc('Store numbers updated ' + (K.ago(updated) || 'today') + ' · read every six hours') + '</div>' : ''));
     var ch = arr(a.churches).map(function (c) { return { name: c.name, counts: count(c.onApp) + ' of ' + count(c.people) + ' people', value: c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0 }; }).sort(function (x, y) { return y.value - x.value; });
     var onApp = arr(a.churches).reduce(function (t, c) { return t + num(c.onApp); }, 0), people = arr(a.churches).reduce(function (t, c) { return t + num(c.people); }, 0);
-    var churches = plainCard('Churches on the app', 'Share of each church\u2019s people with an account in the app · touch a column',
+    var churches = plainCard('Churches on the app', 'Share of each church\u2019s people with an account in the app',
       (ch.length ? columns(ch.slice(0, 8).map(function (c) { return { label: c.name, value: c.value, note: c.counts }; }), function (v) { return v + '%'; }, 'Share of each church on the app') + '<div class="fine" style="margin-top:8px">' + esc('Across these churches ' + rate(onApp, people) + ' of people are on the app · ' + plural(ch.filter(function (c) { return c.value >= 50; }).length, 'church is', 'churches are') + ' past half' + (ch.length > 8 ? ' · the top 8 of ' + ch.length + ' shown' : '')) + '</div>' : '<div class="fine">No church has app accounts yet</div>'));
     // versions in use (founder 2026-12-10: "and versions that are active we need to see"): phones report it when they
     // register for notifications, so a phone on an app older than that shows as "Version not sent yet"
@@ -418,7 +415,7 @@
     var vsorted = vlist.slice().sort(function (x, y) { return num(y.people) - num(x.people); });
     var vparts = vsorted.slice(0, 3).map(function (v) { return { label: vname(v), value: num(v.people) }; });
     if (vsorted.length > 3) vparts.push({ label: 'Other versions', color: 'var(--muted)', value: vsorted.slice(3).reduce(function (t, v) { return t + num(v.people); }, 0) });
-    var versions = plainCard('Versions in use', 'Phones that opened the app in the last 30 days · touch a slice',
+    var versions = plainCard('Versions in use', 'Phones that opened the app in the last 30 days',
       vtotal ? ring(vparts, 'phones', known.length ? rate(onLatest, vtotal) + ' are on the newest version · ' + plural(vlist.length, 'version', 'versions') + ' in use' : 'Phones send their version from the next app update, as they open it')
         : '<div class="fine">No phone has opened the app in the last 30 days</div>');
     return subview(ANALYTIC_CSS + kpis +
@@ -474,7 +471,24 @@
     var todayRows = needs.slice(0, 7).map(function (l) { var late = overdue.indexOf(l) >= 0; return row(late ? 'ob-call' : 'ob-people', l.churchName || 'Lead', late ? (l.nextStep || 'Next step') + ' · was due ' + when(l.nextStepAt) + (l.ownerName ? ' · ' + l.ownerName : '') : 'No rep yet · ' + label(l.source), late ? 'late' : 'wait', late ? 'Late' : 'No rep', leadAttr(l)); }).join('') || row('ob-cal', 'Nothing due', 'Every next step is in the future', 'ok', 'Clear');
     var funnel = STAGES.map(function (s) { return [s[1], num(st[s[0]])]; }).concat([['Paying this month', num(t.won)]]);
     var fMax = Math.max.apply(null, funnel.map(function (f) { return f[1]; }).concat([1]));
-    var funnelHtml = '<div class="crm-funnel">' + funnel.map(function (f, i) { return '<div><span>' + esc(f[0]) + '</span><i><b style="width:' + Math.max(f[1] ? 3 : 0, Math.round((f[1] / fMax) * 100)) + '%"' + (i === funnel.length - 1 ? ' class="on"' : '') + '></b></i><em class="num">' + count(f[1]) + '</em></div>'; }).join('') + '</div>';
+    // as columns since 2026-12-10 (founder: "do the same website and crm"); touch one for how many went on to the next
+    var funnelHtml = columns(funnel.map(function (f, i) { var nx = funnel[i + 1]; return { label: f[0], value: f[1], color: i === funnel.length - 1 ? 'var(--chart-data-dark)' : null, note: i < STAGES.length - 1 && nx && f[1] ? nx[0] + ' next: ' + count(nx[1]) + ' (' + Math.round(nx[1] / f[1] * 100) + '%)' : '' }; }), count, 'Open churches by stage');
+    // the six months, where leads come from, why churches say no and the team's work: all from the same report
+    var monthsLine = monthly.map(function (m) { var d = new Date(m.month + '-01T12:00:00'); return { date: m.month + '-01', label: d.toLocaleDateString('en-ZA', { month: 'short' }), created: num(m.created), won: num(m.won) }; });
+    var newLeads = monthly.reduce(function (t, m) { return t + num(m.created); }, 0), wonAll = monthly.reduce(function (t, m) { return t + num(m.won); }, 0);
+    var srcs = arr(r.sources).slice().sort(function (x, y) { return num(y.n) - num(x.n); });
+    var srcParts = srcs.slice(0, 3).map(function (x) { return { label: label(x.source || 'Other'), value: num(x.n) }; });
+    if (srcs.length > 3) srcParts.push({ label: 'Other sources', color: 'var(--muted)', value: srcs.slice(3).reduce(function (t, x) { return t + num(x.n); }, 0) });
+    var bestSrc = srcs.filter(function (x) { return num(x.n) >= 5; }).sort(function (x, y) { return num(y.won) / num(y.n) - num(x.won) / num(x.n); })[0];
+    var lost = arr(r.lostReasons), lostParts = lost.slice(0, 3).map(function (x) { return { label: x.reason, value: num(x.n) }; });
+    if (lost.length > 3) lostParts.push({ label: 'Other reasons', color: 'var(--muted)', value: lost.slice(3).reduce(function (t, x) { return t + num(x.n); }, 0) });
+    var plainC = function (title, sub, inner) { return '<section class="card sunset"><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + inner + '</section>'; };
+    var charts = '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr;margin-top:14px">' +
+      plainC('New leads and wins each month', 'Last ' + plural(monthly.length, 'month', 'months') + ' · solid new leads, dashed paying churches won', monthsLine.length > 1 ? areaChart(monthsLine, 'created', 'won', 'New leads and wins each month', ['new lead', 'new leads', 'win', 'wins']) + '<div class="fine" style="margin-top:6px">' + esc(count(newLeads) + ' new leads and ' + count(wonAll) + ' won in these months' + (conv.avgDaysToWon ? ' · a win takes ' + plural(conv.avgDaysToWon, 'day', 'days') + ' on average' : '')) + '</div>' : '<div class="fine">Not enough months yet</div>') +
+      plainC('Where leads come from', 'Every lead', srcParts.length ? ring(srcParts, 'leads', 'Won: ' + srcs.slice(0, 3).map(function (x) { return label(x.source || 'Other') + ' ' + (num(x.n) ? Math.round(num(x.won) / num(x.n) * 100) : 0) + '%'; }).join(' · ') + (bestSrc ? '. ' + label(bestSrc.source) + ' wins most often.' : '')) : '<div class="fine">No leads yet</div>') +
+      plainC('The team, last 30 days', 'Calls and notes by each rep', reps.filter(function (p) { return num(p.activities30d) || num(p.open) || num(p.won30d); }).length ? columns(reps.filter(function (p) { return num(p.activities30d) || num(p.open) || num(p.won30d); }).map(function (p) { return { label: String(p.name || p.email || 'Rep'), value: num(p.activities30d), note: count(p.won30d) + ' won · ' + count(p.open) + ' open leads' }; }), count, 'Calls and notes by rep') : '<div class="fine">No reps yet</div>') +
+      plainC('Why churches said no', 'Every lost lead', lostParts.length ? ring(lostParts, 'lost') : '<div class="fine">No church has said no yet</div>') +
+      '</div>';
     var repTable = reps.length ? '<section class="card sunset crm-reps"><table class="tbl full"><thead><tr><th>Rep</th><th class="r">Open leads</th><th class="r">Calls and notes · 30 days</th><th class="r">Won · 30 days</th><th>Status</th><th></th></tr></thead><tbody>' +
       reps.map(function (p) { var won = num(p.won30d); return '<tr><td><span class="av">' + esc(String(p.name || p.email || '?').split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase()) + '</span>' + esc(p.name || p.email) + '</td><td class="r num">' + count(p.open) + '</td><td class="r num">' + count(p.activities30d) + '</td><td class="r num">' + count(won) + '</td><td>' + (won ? '<span class="stw-in">On track</span>' : '<span class="stw-in need">No wins</span>') + '</td><td class="r"><a class="rowbtn" ' + act('[data-crm="team"]', 'Team') + '>Sales team</a></td></tr>'; }).join('') +
       '</tbody></table></section>' : '';
@@ -483,7 +497,7 @@
       '<div class="nv-grid hy2">' +
       card('', 'Today', needs.length ? plural(needs.length, 'step due', 'steps due') + ', late ones first' : 'Nothing due', '<div class="rows">' + todayRows + '</div>', act('[data-view="followup"]', 'This week')) +
       card('', 'From lead to paying', 'Every open church, by stage', funnelHtml, act('[data-crm="report"]', 'Report')) +
-      '</div>' + repTable);
+      '</div>' + charts + repTable);
   }
   /* ---------- plan vs actual: the growth plan's monthly figures against what really happened ---------- */
   // From the 2027 growth plan (brand/documents, 29 Sep 2026, reps at 10 paying + 5 free churches a month): churches and

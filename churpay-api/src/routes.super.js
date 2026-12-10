@@ -1015,11 +1015,14 @@ async function loadGoogleAnalyticsOverviewFresh(days = DEFAULT_ANALYTICS_DAYS) {
     // The Website page's charts (founder 2026-09-29: "google analytics is not visual enough"): where visitors come
     // from, on what, from which city, and how long they stay. Each is optional; one failing leaves the rest.
     const extra = (requestBody) => runGoogleAnalyticsReport({ accessToken, propertyId: config.propertyId, requestBody }).catch(() => null);
-    const [channelsReport, devicesReport, citiesReport, engagementReport] = await Promise.all([
+    // the same days just before, so each figure can say how it moved (founder 2026-12-10: "do the same website")
+    const previousRange = [{ startDate: `${safeDays * 2 - 1}daysAgo`, endDate: `${safeDays}daysAgo` }];
+    const [channelsReport, devicesReport, citiesReport, engagementReport, previousReport] = await Promise.all([
       extra({ dateRanges: dateRange, dimensions: [{ name: "sessionDefaultChannelGroup" }], metrics: [{ name: "sessions" }, { name: "activeUsers" }], orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 8 }),
       extra({ dateRanges: dateRange, dimensions: [{ name: "deviceCategory" }], metrics: [{ name: "activeUsers" }], orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }] }),
       extra({ dateRanges: dateRange, dimensions: [{ name: "city" }, { name: "region" }], metrics: [{ name: "activeUsers" }], orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }], limit: 10 }),
       extra({ dateRanges: dateRange, metrics: [{ name: "averageSessionDuration" }, { name: "engagementRate" }, { name: "screenPageViewsPerSession" }] }),
+      extra({ dateRanges: previousRange, dimensions: [{ name: "date" }], metrics: [{ name: "sessions" }, { name: "activeUsers" }, { name: "newUsers" }, { name: "screenPageViews" }] }),
     ]);
     const rowsOf = (report, map) => (Array.isArray(report?.rows) ? report.rows.map(map) : []);
     const channels = rowsOf(channelsReport, (row) => ({ channel: normalize(row?.dimensionValues?.[0]?.value) || "Unassigned", sessions: parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value), activeUsers: parseGoogleAnalyticsMetric(row?.metricValues?.[1]?.value) }));
@@ -1049,6 +1052,17 @@ async function loadGoogleAnalyticsOverviewFresh(days = DEFAULT_ANALYTICS_DAYS) {
       { sessions: 0, activeUsers: 0, newUsers: 0, pageViews: 0 }
     );
 
+    // summed day by day, as summary is, so the two compare like for like
+    const previous = Array.isArray(previousReport?.rows)
+      ? previousReport.rows.reduce((acc, row) => {
+          acc.sessions += parseGoogleAnalyticsMetric(row?.metricValues?.[0]?.value);
+          acc.activeUsers += parseGoogleAnalyticsMetric(row?.metricValues?.[1]?.value);
+          acc.newUsers += parseGoogleAnalyticsMetric(row?.metricValues?.[2]?.value);
+          acc.pageViews += parseGoogleAnalyticsMetric(row?.metricValues?.[3]?.value);
+          return acc;
+        }, { sessions: 0, activeUsers: 0, newUsers: 0, pageViews: 0 })
+      : null;
+
     const topPages = Array.isArray(topPagesReport?.rows)
       ? topPagesReport.rows.map((row) => ({
           pagePath: normalize(row?.dimensionValues?.[0]?.value) || "/",
@@ -1061,6 +1075,7 @@ async function loadGoogleAnalyticsOverviewFresh(days = DEFAULT_ANALYTICS_DAYS) {
     return {
       ...base,
       summary,
+      previous,
       trend,
       topPages,
       channels,
