@@ -11,7 +11,10 @@
 @supports (grid-template-rows:subgrid){.rp-grid > .rp-trend{display:grid;grid-row:span 4;grid-template-rows:subgrid;row-gap:0;align-content:start}}
 .rp-card .rp-head h3{margin:0}
 .rp-card .close-num span{line-height:1.45}
-.rp-chart{width:100%;margin-top:14px;position:relative}
+.rp-chart{width:100%;margin-top:14px;position:relative;flex:1 1 auto}
+/* a card with a chart is a column, so the chart takes the room left in a tall tile (founder 2026-12-10) */
+.card:has(> .rp-chart){display:flex;flex-direction:column}
+.card:has(> .rp-chart) > .range{align-self:flex-start}
 .rp-svg{display:block;overflow:visible}
 .rp-svg .rp-gl{stroke:var(--line2,var(--line));stroke-width:1}
 .rp-svg .rp-tick{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}

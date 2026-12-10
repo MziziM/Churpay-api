@@ -67,14 +67,27 @@
     return { min: min, max: max, step: step };
   }
   /* spec: { labels, series:[{name, color, values, dash, area, end}], bars, stack, overlay:{name,color,values}, fmt, height, zoom } */
+  // a colour pale enough for a column or an area cannot be seen as a line (founder 2026-12-10: the graphs became lines):
+  // such a line is drawn dark and dashed, and its key shows the same
+  var PALE = { '--chart-data-soft': 1, '--faint': 1 };
+  function lineLook(sv) { return PALE[sv.color] ? Object.assign({}, sv, { color: '--chart-data-dark', dash: true }) : sv; }
   function draw(host) {
     var spec = host.__spec; if (!spec) return;
+    // no columns: over time and across groups alike a chart is lines (founder 2026-12-10, after the owner portal:
+    // "do the church portal graphs"); a stacked chart draws each part as its own line
+    if (spec.bars) { spec = Object.assign({}, spec, { bars: false, stack: false, series: spec.series.map(function (sv, i) { return Object.assign({}, sv, { area: spec.series.length === 1 }); }) }); }
+    if (!spec.bars) spec = Object.assign({}, spec, { series: spec.series.map(lineLook) });
     host.innerHTML = '';
     // on screen the charts are as tall as Home's (founder 2026-11-15: "increase the graphs to be bigger like in home");
     // the printed report keeps the compact height so a section still fits its page
-    var W = Math.max(220, Math.floor(host.clientWidth || host.getBoundingClientRect().width || 320)), H = Math.round((spec.height || 150) * (host.closest('.rp-print') ? 1 : 1.6));
-    host.style.height = H + 'px';
-    host.__w = Math.floor(host.clientWidth); // redrawn only when the card's width really changes (an open tooltip stays)
+    var printing = !!host.closest('.rp-print');
+    var W = Math.max(220, Math.floor(host.clientWidth || host.getBoundingClientRect().width || 320)), base = Math.round((spec.height || 150) * (printing ? 1 : 1.6));
+    // a big tile is filled by its chart (founder 2026-12-10: "if the tile is big make sure the graphs fills it"): the
+    // chart takes the room the card has left below its figures, never less than its own height
+    host.style.height = ''; host.style.minHeight = base + 'px';
+    var H = printing ? base : Math.max(base, Math.floor(host.clientHeight || 0));
+    if (printing) host.style.height = H + 'px';
+    host.__w = Math.floor(host.clientWidth); host.__h = H; // redrawn only when the card's width really changes (an open tooltip stays)
     var fmt = spec.fmt || count, labels = spec.labels || [], N = labels.length; if (!N) return;
     var all = []; spec.series.forEach(function (s) { all = all.concat(s.values.filter(function (v) { return v != null; }).map(n)); });
     if (spec.stack) { all = labels.map(function (_, i) { return spec.series.reduce(function (a, s) { return a + n(s.values[i]); }, 0); }); }
@@ -92,7 +105,7 @@
     var band = iw / (spec.bars ? N : Math.max(1, N - 1));
     var x = function (i) { return spec.bars ? left + band * i + band / 2 : left + band * i; };
     var root = node('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, class: 'rp-svg', role: 'img', 'aria-label': spec.title || '' }, host);
-    ticks.forEach(function (t) { var yy = Math.round(y(t)) + 0.5; node('line', { x1: left, x2: W - right + (endSeries ? 4 : 0), y1: yy, y2: yy, class: 'rp-gl' }, root); node('text', { x: left - 8, y: yy + 4, 'text-anchor': 'end', class: 'rp-tick' }, root, fmt(t)); });
+    ticks.forEach(function (t) { var yy = Math.round(y(t)) + 0.5; if (printing) node('line', { x1: left, x2: W - right + (endSeries ? 4 : 0), y1: yy, y2: yy, class: 'rp-gl' }, root); node('text', { x: left - 8, y: yy + 4, 'text-anchor': 'end', class: 'rp-tick' }, root, fmt(t)); });
     // x labels: spaced so they never touch, always ending on the latest, kept inside the chart
     var widest = Math.max.apply(null, labels.map(textWidth)), every = Math.max(1, Math.ceil((widest + 10) / (spec.bars ? band : band || 1)));
     labels.forEach(function (l, i) {
@@ -171,7 +184,7 @@
     root.addEventListener('blur', hide);
     root.addEventListener('keydown', function (ev) { if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); show(Math.max(0, Math.min(g.N - 1, (current < 0 ? g.N - 1 : current) + (ev.key === 'ArrowLeft' ? -1 : 1)))); } if (ev.key === 'Escape') hide(); });
   }
-  function chart(spec) { var id = 'rpc' + Math.random().toString(36).slice(2, 9); chart.queue[id] = spec; return '<div class="rp-chart" data-rp-chart="' + id + '" style="height:' + (spec.height || 150) + 'px"></div>'; }
+  function chart(spec) { var id = 'rpc' + Math.random().toString(36).slice(2, 9); chart.queue[id] = spec; return '<div class="rp-chart" data-rp-chart="' + id + '" style="min-height:' + Math.round((spec.height || 150) * 1.6) + 'px"></div>'; }
   chart.queue = {};
   function spark(values) {
     var v = values.map(n), mx = Math.max.apply(null, v.concat([0])), mn = Math.min.apply(null, v.concat([mx]));
@@ -179,7 +192,7 @@
     var pts = v.map(function (val, i) { return (2 + i * (86 / Math.max(1, v.length - 1))).toFixed(1) + ',' + (23 - ((val - mn) / ((mx - mn) || 1)) * 20).toFixed(1); }).join(' ');
     return '<svg class="rp-spark" viewBox="0 0 90 26" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="var(' + (v[v.length - 1] >= v[0] ? '--chart-data' : '--chart-data-dark') + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
-  function legend(items) { return '<div class="rp-legend">' + items.map(function (it) { return '<span><i class="' + (it.dash ? 'dash' : '') + '" style="' + (it.dash ? '' : 'background:var(' + it.color + ')') + '"></i>' + esc(it.name) + '</span>'; }).join('') + '</div>'; }
+  function legend(items) { return '<div class="rp-legend">' + items.map(lineLook).map(function (it) { return '<span><i class="' + (it.dash ? 'dash' : '') + '" style="' + (it.dash ? 'border-top-color:var(' + it.color + ')' : 'background:var(' + it.color + ')') + '"></i>' + esc(it.name) + '</span>'; }).join('') + '</div>'; }
   function shares(items, fmt) { var total = items.reduce(function (a, x) { return a + n(x.value); }, 0) || 1; return '<div class="rp-share">' + items.map(function (x) { var w = Math.max(1, Math.round((n(x.value) / total) * 100)); return '<div><b>' + esc(x.label) + '</b><span class="t"><i style="width:' + w + '%"></i></span><em>' + esc(fmt ? fmt(x.value) : w + '%') + '</em></div>'; }).join('') + '</div>'; }
   function paintCharts(root) { $$('[data-rp-chart]', root).forEach(function (h) { var id = h.getAttribute('data-rp-chart'); if (chart.queue[id]) { h.__spec = chart.queue[id]; delete chart.queue[id]; } draw(h); }); }
 
@@ -535,6 +548,16 @@
     new MutationObserver(open).observe(panel, { attributes: true, attributeFilter: ['class'] });
     open();
   }
-  window.ChurpayReports = { reload: load, scale: scale };
+  // every page's charts (Home, Giving, Church Life, Finance use this chart too): drawn when they arrive, and again
+  // when their tile changes size, so a chart always fills its tile
+  var sizer = window.ResizeObserver ? new ResizeObserver(function (list) { list.forEach(function (e) { var h = e.target; if (!h.__spec || h.closest('#rpPrint')) return; if (Math.abs(Math.floor(h.clientWidth) - (h.__w || 0)) > 1 || Math.abs(Math.floor(h.clientHeight) - (h.__h || 0)) > 1) draw(h); }); }) : null;
+  function paintNew(root) {
+    $$('[data-rp-chart]', root || document).forEach(function (h) { var id = h.getAttribute('data-rp-chart'); if (!chart.queue[id] || !h.isConnected) return; h.__spec = chart.queue[id]; delete chart.queue[id]; draw(h); if (sizer) sizer.observe(h); });
+    $$('[data-rp-spec]', root || document).forEach(function (h) { if (h.__spec || !h.isConnected) return; try { var sp = JSON.parse(h.getAttribute('data-rp-spec')); sp.fmt = sp.fmt === 'money' ? money : count; h.__spec = sp; } catch (e) { return; } draw(h); if (sizer) sizer.observe(h); });
+  }
+  paintNew(document);
+  var paintQueued = false;
+  new MutationObserver(function () { if (paintQueued) return; paintQueued = true; window.requestAnimationFrame(function () { paintQueued = false; paintNew(document); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  window.ChurpayReports = { reload: load, scale: scale, chart: chart, count: count, money: money };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
