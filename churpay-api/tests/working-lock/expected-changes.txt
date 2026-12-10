@@ -8,7 +8,5 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* SCREEN church/home*   # Giving performance is a line graph that fills its tile (founder 2026-12-10)
-* SCREEN church/giving/overview*   # Money in and out and Giving by week are line graphs (founder 2026-12-10)
-* SCREEN church/life/*   # attendance is a line graph (founder 2026-12-10)
-* SCREEN church/reports/*   # Reports charts are lines, no columns (founder 2026-12-10)
+* SCREEN church/giving/overview*   # the branch table shows in and out as a small pie (founder 2026-12-10)
+* SCREEN church/reports/*   # Reports: comparisons are pies, over time lines (founder 2026-12-10)
