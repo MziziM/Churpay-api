@@ -256,3 +256,9 @@ test("a card gift WAPPoint approved and paid out is recorded as given, only for 
   assert.match(check, /where w\.ckey = \$1 and w\.approved and w\.paid_out_on is not null and pi\.status = 'PENDING' and pi\.channel = 'card_machine'/);
   assert.match(check, /if \(paidOutGiftConfirms\(g\)\) \{ await confirmGift\(g\);/);
 });
+
+test("a WAPPoint payout in a list is Received, not On its way: rows.map(cardPayoutRow) passes the row's place, not a date", async () => {
+  const { cardPayoutRow } = await import("../src/card-giving-payments.js");
+  const rows = [{ id: "1", paidOn: "2026-11-23", gross: 10, fee: 1, net: 9 }, { id: "2", paidOn: "2026-12-01", gross: 10, fee: 1, net: 9 }].map(cardPayoutRow);
+  assert.deepEqual(rows.map((r) => r.status), ["SUCCESS", "SUCCESS"]);
+});

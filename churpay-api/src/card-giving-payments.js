@@ -313,8 +313,10 @@ export function cardPayoutStatus(paidOn, now = new Date()) {
   const due = new Date(Date.parse(`${String(paidOn).slice(0, 10)}T12:00:00Z`) + CARD_PAYOUT_BANK_DAYS * 24 * 3600 * 1000).toISOString().slice(0, 10);
   return today >= due ? "SUCCESS" : "PENDING";
 }
-export function cardPayoutRow(p, now = new Date()) {
-  const status = cardPayoutStatus(p.paidOn, now);
+// Called as rows.map(cardPayoutRow) too, where the second argument is the row's place in the list, not a date: a number
+// there read as 1 Jan 1970 and kept every WAPPoint payout "On its way" (founder 2026-12-10: "still syas its on way").
+export function cardPayoutRow(p, now) {
+  const status = cardPayoutStatus(p.paidOn, now instanceof Date ? now : new Date());
   return {
     id: `wp-${p.id}`, provider: "WAPPoint", churchId: p.churchId || undefined, churchName: p.churchName || undefined, campusId: null,
     status, amountZar: p.net, grossProcessedAmount: p.gross, providerFeeAmount: p.fee, platformFeeAmount: 0,
