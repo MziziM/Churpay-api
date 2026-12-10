@@ -3789,6 +3789,17 @@ window.addEventListener('unhandledrejection',function(e){var r=e&&e.reason;send(
 
   // The sunset pages (super-sunset.js, through admin/beta-sunset.js) draw from the same feeds this page loads: one
   // set of calls, one set of numbers. The pipeline counts come from the CRM's own endpoint.
+  // Growth › App stays live while it is open (founder 2026-12-10: "the graphs must be responsive not stale"): its
+  // numbers are read again every minute and the page redraws only when one of them changed
+  setInterval(function(){
+    var pg=document.querySelector('[data-panel="growth"] .section-page[data-page="app"]');
+    if(document.hidden||!window.betaLive||!pg||!pg.classList.contains('active')) return;
+    safeRequest('/api/super/app-stats', null).then(function(res){
+      if(!res||!window.betaLive) return;
+      if(JSON.stringify(res)===JSON.stringify(window.betaLive.appStats)) return;
+      window.betaLive.appStats=res; document.dispatchEvent(new CustomEvent('beta:live-rendered'));
+    });
+  }, 60000);
   function publishSunsetLive(feeds){
     feeds.profile=live.profile; feeds.loaded=true;
     feeds.fn={ flattenAnomalies:flattenAnomalies, aggregateProviders:aggregateProviders, deriveMonthlyTrend:deriveMonthlyTrend, resolveEmailBounce:resolveEmailBounce, resendPayoutNotice:resendPayoutNotice, subscriptionInvoiceAction:subscriptionInvoiceAction, resolveAppError:resolveAppError };

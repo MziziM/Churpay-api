@@ -195,7 +195,10 @@
       return '<div class="hb-row"><span class="hb-l" title="' + esc(r.label) + '">' + esc(r.label) + '</span><span class="hb-t"><i style="width:' + Math.max(2, Math.round(r.value / max * 100)) + '%' + (i === 0 ? ';background:var(--chart-data)' : '') + '"></i></span><b class="num">' + esc(fmt(r.value)) + '</b></div>';
     }).join('') + '</div>';
   }
-  function areaChart(days, key, key2, aria) {
+  // A line chart that answers back (founder 2026-12-10: "the graphs must be responsive not stale"): move over it or
+  // tap it and a line, dots and a label show that day's figures; leave or tap elsewhere and the peak shows again.
+  // names: [one, many] for the solid line, then [one, many] for the dashed one, then a word before the date.
+  function areaChart(days, key, key2, aria, names) {
     var W = 640, H = 170, P = 26, pts = days.map(function (d) { return num(d[key]); }), pts2 = key2 ? days.map(function (d) { return num(d[key2]); }) : [];
     var max = Math.max.apply(null, pts.concat(pts2).concat([1])); var n = Math.max(pts.length - 1, 1);
     var x = function (i) { return P + i * (W - P * 2) / n; }, y = function (v) { return H - P - v / max * (H - P * 2); };
@@ -203,15 +206,51 @@
     var label = function (d) { var t = K.dt(d.date); return t ? t.getDate() + ' ' + ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][t.getMonth()] : ''; };
     var ticks = pts.length ? [0, Math.floor(n / 2), n] : [];
     var peak = pts.indexOf(Math.max.apply(null, pts.concat([0])));
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin-top:10px" role="img" aria-label="' + esc(aria || 'Daily visitors') + '">' +
+    var nm = names || (key2 ? ['visitor', 'visitors', 'new visitor', 'new visitors'] : ['', '']);
+    var say = function (v, one, many) { return count(v) + (many ? ' ' + (num(v) === 1 ? one : many) : ''); };
+    var info = pts.length ? { x: pts.map(function (_v, i) { return +x(i).toFixed(1); }), y: pts.map(function (v) { return +y(v).toFixed(1); }), y2: pts2.map(function (v) { return +y(v).toFixed(1); }),
+      t: days.map(function (d, i) { return [(nm[4] || '') + label(d), say(pts[i], nm[0], nm[1])].concat(pts2.length ? [say(pts2[i], nm[2], nm[3])] : []).join(' · '); }), w: W, h: H, p: P } : null;
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin-top:10px;touch-action:pan-y;cursor:crosshair" role="img" aria-label="' + esc(aria || 'Daily visitors') + '"' + (info ? ' data-ac="' + esc(JSON.stringify(info)) + '"' : '') + '>' +
       '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(max) + '" y2="' + y(max) + '" stroke="var(--line)" stroke-dasharray="3 4"/>' +
       '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y(0) + '" y2="' + y(0) + '" stroke="var(--line)"/>' +
       '<text x="' + P + '" y="' + (y(max) - 6) + '" font-size="11" fill="var(--muted)">' + esc(count(max)) + '</text>' +
       (pts.length ? '<path d="' + line(pts) + ' L' + x(n) + ' ' + y(0) + ' L' + x(0) + ' ' + y(0) + ' Z" fill="var(--chart-data-soft)" opacity=".55"/>' +
         '<path d="' + line(pts) + '" fill="none" stroke="var(--chart-data)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' +
         (pts2.length ? '<path d="' + line(pts2) + '" fill="none" stroke="var(--chart-data-dark)" stroke-width="1.6" stroke-dasharray="4 4"/>' : '') +
-        '<circle cx="' + x(peak) + '" cy="' + y(pts[peak]) + '" r="4" fill="var(--chart-data-dark)"/><text x="' + Math.min(W - P - 40, x(peak) + 6) + '" y="' + (y(pts[peak]) - 8) + '" font-size="11" fill="var(--ink)">' + esc(count(pts[peak]) + ' on ' + label(days[peak])) + '</text>' : '') +
+        '<g class="ac-peak"><circle cx="' + x(peak) + '" cy="' + y(pts[peak]) + '" r="4" fill="var(--chart-data-dark)"/><text x="' + Math.min(W - P - 40, x(peak) + 6) + '" y="' + (y(pts[peak]) - 8) + '" font-size="11" fill="var(--ink)">' + esc(count(pts[peak]) + ' on ' + label(days[peak])) + '</text></g>' +
+        '<g class="ac-cur" style="display:none" pointer-events="none"><line y1="' + (P - 6) + '" y2="' + (H - P) + '" stroke="var(--ink)" stroke-opacity=".25"/><circle class="ac-c1" r="4.5" fill="var(--chart-data-dark)" stroke="var(--card)" stroke-width="2"/>' + (pts2.length ? '<circle class="ac-c2" r="3.5" fill="var(--card)" stroke="var(--chart-data-dark)" stroke-width="1.6"/>' : '') +
+        '<rect class="ac-bg" y="0" height="20" rx="10" fill="var(--ink)"/><text class="ac-t" y="14" font-size="11.5" fill="var(--card)" text-anchor="middle"></text></g>' +
+        '<rect x="' + P + '" y="0" width="' + (W - P * 2) + '" height="' + (H - P) + '" fill="transparent"/>' : '') +
       ticks.map(function (i) { return '<text x="' + x(i) + '" y="' + (H - 6) + '" font-size="11" fill="var(--muted)" text-anchor="' + (i === 0 ? 'start' : i === n ? 'end' : 'middle') + '">' + esc(label(days[i])) + '</text>'; }).join('') + '</svg>';
+  }
+  // one listener for every chart, drawn or redrawn: mouse, pen and finger alike (a tap shows the figure too)
+  if (!window.__acListen) {
+    window.__acListen = true;
+    var acShow = function (svg, ev) {
+      var d; try { d = JSON.parse(svg.getAttribute('data-ac')); } catch (_e) { return; }
+      var r = svg.getBoundingClientRect(); if (!r.width) return;
+      var vx = (ev.clientX - r.left) / r.width * d.w, i = 0;
+      d.x.forEach(function (xx, k) { if (Math.abs(xx - vx) < Math.abs(d.x[i] - vx)) i = k; });
+      var cur = svg.querySelector('.ac-cur'), pk = svg.querySelector('.ac-peak'); if (!cur) return;
+      cur.style.display = ''; if (pk) pk.style.display = 'none';
+      var ln = cur.querySelector('line'); ln.setAttribute('x1', d.x[i]); ln.setAttribute('x2', d.x[i]);
+      var c1 = cur.querySelector('.ac-c1'); c1.setAttribute('cx', d.x[i]); c1.setAttribute('cy', d.y[i]);
+      var c2 = cur.querySelector('.ac-c2'); if (c2) { c2.setAttribute('cx', d.x[i]); c2.setAttribute('cy', d.y2[i]); }
+      var t = cur.querySelector('.ac-t'), bg = cur.querySelector('.ac-bg'); t.textContent = d.t[i];
+      var tw = Math.max(40, d.t[i].length * 6.3 + 20), cx = Math.max(tw / 2 + 2, Math.min(d.w - tw / 2 - 2, d.x[i]));
+      t.setAttribute('x', cx); bg.setAttribute('x', cx - tw / 2); bg.setAttribute('width', tw);
+    };
+    var acHide = function (svg) { var cur = svg.querySelector('.ac-cur'), pk = svg.querySelector('.ac-peak'); if (cur) cur.style.display = 'none'; if (pk) pk.style.display = ''; };
+    document.addEventListener('pointermove', function (ev) { var svg = ev.target && ev.target.closest && ev.target.closest('svg[data-ac]'); if (svg) acShow(svg, ev); });
+    document.addEventListener('pointerdown', function (ev) {
+      var svg = ev.target && ev.target.closest && ev.target.closest('svg[data-ac]');
+      Array.prototype.forEach.call(document.querySelectorAll('svg[data-ac]'), function (o) { if (o !== svg) acHide(o); });
+      if (svg) acShow(svg, ev);
+    });
+    document.addEventListener('pointerout', function (ev) {
+      var svg = ev.target && ev.target.closest && ev.target.closest('svg[data-ac]');
+      if (svg && ev.pointerType === 'mouse' && !(ev.relatedTarget && svg.contains(ev.relatedTarget))) acHide(svg);
+    });
   }
   var ANALYTIC_CSS = '<style>.wks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}.wk{background:var(--card);border-radius:16px;padding:12px 14px}.wk b{display:block;font-size:24px}.wk span{color:var(--muted);font-size:12px}' +
       '.hb{display:grid;gap:8px;margin-top:8px}.hb-row{display:grid;grid-template-columns:minmax(0,1.3fr) 2fr auto;gap:10px;align-items:center;font-size:13px}.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb-t{background:var(--line);border-radius:6px;height:10px;overflow:hidden}.hb-t i{display:block;height:100%;border-radius:6px;background:var(--chart-data-mid)}.hb-row b{font-size:12.5px;min-width:44px;text-align:right}' +
@@ -268,42 +307,48 @@
     var rate = function (x, y) { return y ? Math.round(x / y * 100) + '%' : '-'; };
     var vs = function (cur, prev) { if (!prev) return cur ? 'new this month' : 'none in the 30 days before'; var d = Math.round((cur - prev) / prev * 100); return (d > 0 ? 'up ' + d + '%' : d < 0 ? 'down ' + (-d) + '%' : 'same as') + ' on the 30 days before'; };
     var phone = function (k) { return arr(a.phones).filter(function (ph) { return String(ph.platform).toLowerCase() === k; })[0] || {}; };
-    var android = phone('android'), iphone = phone('ios');
-    var opened30 = num(android.active30) + num(iphone.active30), opened7 = num(android.active7) + num(iphone.active7);
+    var android = phone('android'), huawei = phone('huawei'), iphone = phone('ios');
+    var opened30 = arr(a.phones).reduce(function (t, ph) { return t + num(ph.active30); }, 0), opened7 = arr(a.phones).reduce(function (t, ph) { return t + num(ph.active7); }, 0);
     var dl30 = num(p.last30) + num(s.last30), dlPrev = num(p.prev30) + num(s.prev30);
+    // accounts come from every phone, so the rate needs every store's downloads
+    var bothStores = reading(p) && reading(s);
     var kpi = function (v, l, d) { return '<div class="wk"><b class="num">' + esc(v) + '</b><span>' + esc(l) + '</span>' + (d ? '<span style="display:block;margin-top:2px">' + esc(d) + '</span>' : '') + '</div>'; };
     var kpis = '<div class="wks">' +
-      kpi(count(dl30), 'downloads, 30 days', vs(dl30, dlPrev)) +
+      kpi(count(dl30), 'downloads, 30 days', vs(dl30, dlPrev) + (reading(s) ? '' : ' · Android only')) +
       kpi(count(acc.new30), 'new accounts, 30 days', vs(num(acc.new30), num(acc.prev30))) +
-      kpi(rate(num(acc.new30), dl30), 'of downloads made an account') +
+      (bothStores ? kpi(rate(num(acc.new30), dl30), 'of downloads made an account') : kpi('-', 'of downloads made an account', 'shows when the App Store numbers come in')) +
       kpi(count(opened30), 'opened the app, 30 days', rate(opened30, num(acc.total)) + ' of ' + plural(acc.total, 'account', 'accounts')) +
       kpi(rate(opened7, opened30), 'came back this week', count(opened7) + ' opened it in 7 days') +
       (reading(p) ? kpi(rate(num(p.uninstalls30), num(p.last30)), 'removed it (Android)', count(p.uninstalls30) + ' removed · ' + count(p.last30) + ' downloaded') : '') +
       '</div>';
     var weeks = arr(a.weekly).map(function (w) { return { date: w.weekStart, downloads: num(w.play) + num(w.appStore), accounts: num(w.accounts) }; });
-    var trend = plainCard( 'Downloads and new accounts each week', 'Last 12 weeks · solid downloads, dashed new accounts', areaChart(weeks, 'downloads', 'accounts', 'Downloads and new accounts each week'));
+    var trend = plainCard('Downloads and new accounts each week', 'Last 12 weeks · solid downloads, dashed new accounts', areaChart(weeks, 'downloads', 'accounts', 'Downloads and new accounts each week', ['download', 'downloads', 'new account', 'new accounts', 'Week of ']));
     var funnel = hbars([{ label: 'Downloaded', value: dl30 }, { label: 'Made an account', value: num(acc.new30) }], count) +
-      '<div class="fine" style="margin:6px 0 14px">' + esc(rate(num(acc.new30), dl30) + ' of the last 30 days’ downloads made an account') + '</div>' +
+      '<div class="fine" style="margin:6px 0 14px">' + esc(bothStores ? rate(num(acc.new30), dl30) + ' of the last 30 days’ downloads made an account' : 'Downloads are Android only until the App Store numbers come in') + '</div>' +
       hbars([{ label: 'Have an account', value: num(acc.total) }, { label: 'Opened it, 30 days', value: opened30 }, { label: 'Opened it, 7 days', value: opened7 }], count) +
       '<div class="fine" style="margin-top:6px">' + esc(rate(opened30, num(acc.total)) + ' of accounts used it this month · ' + rate(opened7, opened30) + ' of those came back this week') + '</div>';
-    var steps = plainCard( 'From download to using it', 'Where people drop off', funnel);
+    var steps = plainCard('From download to using it', 'Where people drop off', funnel);
     var installed = arr(a.installedTrend);
-    var base = plainCard( 'Android phones with Churpay', installed.length ? 'Installed each day · last ' + installed.length + ' days · Google Play' : 'Google Play',
-      installed.length > 1 ? areaChart(installed, 'activeDevices', null, 'Android phones with Churpay installed') : '<div class="rows">' + (reading(p) ? row('ob-people', 'No daily count yet', 'Google Play sends it a few days late', 'off', '-') : row('ob-bell', 'Android numbers are not coming in', p.lastError || 'Not connected yet', 'wait', 'Waiting')) + '</div>');
-    var split = function (title, x, y) {
-      var t = (x + y) || 1, c = ['var(--chart-data)', 'var(--chart-data-soft)'];
-      return '<div class="fine" style="margin-top:12px">' + esc(title) + '</div><div class="dev"><i style="width:' + (x / t * 100).toFixed(1) + '%;background:' + c[0] + '"></i><i style="width:' + (y / t * 100).toFixed(1) + '%;background:' + c[1] + '"></i></div>' +
-        '<div class="dev-l"><span><em style="background:' + c[0] + '"></em>' + esc('Android ' + count(x) + ' · ' + Math.round(x / t * 100) + '%') + '</span><span><em style="background:' + c[1] + '"></em>' + esc('iPhone ' + count(y) + ' · ' + Math.round(y / t * 100) + '%') + '</span></div>';
+    var base = plainCard('Android phones with Churpay', installed.length ? 'Installed each day · last ' + installed.length + ' days · Google Play' : 'Google Play',
+      installed.length > 1 ? areaChart(installed, 'activeDevices', null, 'Android phones with Churpay installed', ['phone', 'phones']) : '<div class="rows">' + (reading(p) ? row('ob-people', 'No daily count yet', 'Google Play sends it a few days late', 'off', '-') : row('ob-bell', 'Android numbers are not coming in', p.lastError || 'Not connected yet', 'wait', 'Waiting')) + '</div>');
+    // each kind of phone with its own shade; a part with nothing is left out of the bar but kept in the key
+    var KINDS = [['Android', 'var(--chart-data)'], ['Huawei', 'var(--chart-data-mid)'], ['iPhone', 'var(--chart-data-soft)']];
+    var split = function (title, values, note) {
+      var t = values.reduce(function (x, v) { return x + num(v); }, 0) || 1;
+      return '<div class="fine" style="margin-top:12px">' + esc(title) + '</div><div class="dev">' + values.map(function (v, i) { return num(v) ? '<i style="width:' + (num(v) / t * 100).toFixed(1) + '%;background:' + KINDS[i][1] + '"></i>' : ''; }).join('') + '</div>' +
+        '<div class="dev-l">' + values.map(function (v, i) { return v == null ? '' : '<span><em style="background:' + KINDS[i][1] + '"></em>' + esc(KINDS[i][0] + ' ' + count(v) + ' · ' + Math.round(num(v) / t * 100) + '%') + '</span>'; }).join('') + '</div>' + (note ? '<div class="fine" style="margin-top:4px">' + esc(note) + '</div>' : '');
     };
-    var problems = [[p, 'Android'], [s, 'iPhone']].filter(function (x) { return !reading(x[0]) || x[0].lastError; })
-      .map(function (x) { var st = x[0]; return row('ob-bell', x[1] + ' numbers are not coming in', st.lastError || (arr(st.missing).length ? 'Waiting for the ' + arr(st.missing).join(', ') : 'Not connected yet'), 'wait', 'Waiting'); }).join('');
+    var problems = [[p, 'Android (Google Play)'], [s, 'iPhone (App Store)']].filter(function (x) { return !reading(x[0]) || x[0].lastError; })
+      .map(function (x) { var st = x[0]; return row('ob-bell', x[1] + ' downloads are not coming in', st.lastError || (arr(st.missing).length ? 'The server is missing the App Store Connect ' + arr(st.missing).join(', ') : 'Not connected yet'), 'wait', 'Waiting'); }).join('');
     var updated = [p, s].filter(reading).map(function (st) { return st.lastOkAt; }).filter(Boolean).sort()[0];
-    var kinds = plainCard( 'Android or iPhone', 'Last 30 days', split('Downloads', num(p.last30), num(s.last30)) + split('Opened the app', num(android.active30), num(iphone.active30)) +
+    var kinds = plainCard('Android, Huawei and iPhone', 'Last 30 days',
+      split('Downloads', [reading(p) ? num(p.last30) : null, null, reading(s) ? num(s.last30) : null], 'Huawei AppGallery does not send its download numbers to Churpay yet') +
+      split('Opened the app', [num(android.active30), num(huawei.active30), num(iphone.active30)]) +
       (problems ? '<div class="rows" style="margin-top:12px">' + problems + '</div>' : '') +
       (updated ? '<div class="fine" style="margin-top:12px">' + esc('Store numbers updated ' + (K.ago(updated) || 'today') + ' · read every six hours') + '</div>' : ''));
     var ch = arr(a.churches).map(function (c) { return { label: c.name + ' · ' + count(c.onApp) + ' of ' + count(c.people), value: c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0 }; }).sort(function (x, y) { return y.value - x.value; });
     var onApp = arr(a.churches).reduce(function (t, c) { return t + num(c.onApp); }, 0), people = arr(a.churches).reduce(function (t, c) { return t + num(c.people); }, 0);
-    var churches = plainCard( 'Churches on the app', 'Share of each church’s people with an account in the app',
+    var churches = plainCard('Churches on the app', 'Share of each church’s people with an account in the app',
       (ch.length ? hbars(ch, function (v) { return v + '%'; }) + '<div class="fine" style="margin-top:8px">' + esc('Across these churches ' + rate(onApp, people) + ' of people are on the app · ' + plural(ch.filter(function (c) { return c.value >= 50; }).length, 'church is', 'churches are') + ' past half') + '</div>' : '<div class="fine">No church has app accounts yet</div>'));
     // versions in use (founder 2026-12-10: "and versions that are active we need to see"): phones report it when they
     // register for notifications, so a phone on an app older than that shows as "Version not sent yet"
@@ -313,11 +358,11 @@
     var vlist = arr(a.versions);
     var known = vlist.filter(function (v) { return v.version; });
     var vtotal = vlist.reduce(function (t, v) { return t + num(v.people); }, 0);
-    var vname = function (v) { return v.version ? (v.platform === 'ios' ? 'iPhone ' : v.platform === 'android' ? 'Android ' : '') + v.version + (v.updateDay ? ' · update of ' + dayShort(v.updateDay) : ' · as installed') : 'Version not sent yet'; };
+    var vname = function (v) { return v.version ? (({ ios: 'iPhone ', android: 'Android ', huawei: 'Huawei ' })[v.platform] || '') + v.version + (v.updateDay ? ' · update of ' + dayShort(v.updateDay) : ' · as installed') : 'Version not sent yet'; };
     var latest = {}; known.forEach(function (v) { if (!latest[v.platform] || newer(v, latest[v.platform]) > 0) latest[v.platform] = v; });
     var onLatest = known.filter(function (v) { var l = latest[v.platform]; return l && v.version === l.version && v.updateDay === l.updateDay; }).reduce(function (t, v) { return t + num(v.people); }, 0);
     var vrows = vlist.slice().sort(function (x, y) { return num(y.people) - num(x.people); }).map(function (v) { return { label: vname(v), value: num(v.people) }; });
-    var versions = plainCard( 'Versions in use', 'Phones that opened the app in the last 30 days',
+    var versions = plainCard('Versions in use', 'Phones that opened the app in the last 30 days',
       vtotal ? hbars(vrows, count) + '<div class="fine" style="margin-top:8px">' + esc(known.length ? rate(onLatest, vtotal) + ' are on the newest version · ' + plural(vlist.length, 'version', 'versions') + ' in use' : 'Phones send their version from the next app update, as they open it') + '</div>'
         : '<div class="fine">No phone has opened the app in the last 30 days</div>');
     return subview(ANALYTIC_CSS + kpis +

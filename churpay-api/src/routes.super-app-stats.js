@@ -5,6 +5,9 @@ import express from "express";
 import { appleConfig, playServiceAccount } from "./app-store-stats.js";
 
 const NOT_DEMO_CHURCH = (col) => `(${col} is null or ${col} not in (select id from churches where coalesce(is_demo, false) = true))`;
+// a Huawei phone without Google services registers a Huawei Push Kit token, kept as "HMS:<token>" (2026-11-06);
+// it reports as android, so it is told apart by its token (founder 2026-12-10: "why iphone hauwei is not showing")
+const PHONE_KIND = `(case when t.token like 'HMS:%' then 'huawei' else lower(coalesce(t.platform, 'other')) end)`;
 const PERSON = `m.deleted_at is null and coalesce(m.account_type, 'PERSONAL') not in ('DEVICE', 'OFFICE')`;
 // an account made in the app: the member accepted the app's terms, or signed up with Apple
 const APP_ACCOUNT = `(m.terms_accepted_at is not null or m.apple_user_id is not null)`;
@@ -57,7 +60,7 @@ export function createAppStatsRouter({ db, requireSuperRole }) {
                   count(*) filter (where m.created_at >= now() - interval '60 days' and m.created_at < now() - interval '30 days')::int as "prev30"
              from members m where ${PERSON} and ${APP_ACCOUNT} and ${NOT_DEMO_CHURCH("m.church_id")}`),
         db.any(
-          `select lower(coalesce(t.platform, 'other')) as platform, count(distinct t.member_id)::int as people,
+          `select ${PHONE_KIND} as platform, count(distinct t.member_id)::int as people,
                   count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '30 days')::int as "active30",
                   count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '7 days')::int as "active7"
              from push_tokens t join members m on m.id = t.member_id
@@ -79,7 +82,7 @@ export function createAppStatsRouter({ db, requireSuperRole }) {
             group by 1`).catch(() => []),
         // the version each phone that opened the app in 30 days runs: store version and the update on top of it
         db.any(
-          `select lower(coalesce(t.platform, 'other')) as platform, t.app_version as version,
+          `select ${PHONE_KIND} as platform, t.app_version as version,
                   (max(t.app_update_at) at time zone 'Africa/Johannesburg')::date::text as "updateDay",
                   count(distinct t.member_id)::int as people,
                   count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '7 days')::int as "active7"

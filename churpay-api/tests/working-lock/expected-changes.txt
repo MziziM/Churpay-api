@@ -8,5 +8,5 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* SCREEN owner/8/7-tab-2*   # Growth › App as analytics: change on the 30 days before, rates, trends, versions in use (founder 2026-12-10)
-owner GET /api/super/app-stats   # adds the 30 days before, weekly accounts, Android installed trend, versions in use
+* SCREEN owner/8/7-tab-2*   # Growth › App: charts answer to touch, Huawei on its own (founder 2026-12-10)
+* GET /super/portal   # the App page reads its numbers again every minute while open (founder 2026-12-10)
