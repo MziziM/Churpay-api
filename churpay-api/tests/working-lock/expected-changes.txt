@@ -8,7 +8,5 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* SCREEN owner/8/7-tab-2*   # Growth › App: card lines without the touch hints (founder 2026-12-10)
-* SCREEN owner/3/2-tab-0*   # CRM overview: columns, a monthly line, rings and the team (founder 2026-12-10)
 owner GET /api/super/payouts   # WAPPoint payouts say Received, not On its way (founder 2026-12-10)
 * SCREEN owner/1/0-tab-*   # Money: WAPPoint payouts Received, so the Payouts count no longer counts them (founder 2026-12-10)
