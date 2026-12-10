@@ -37,8 +37,14 @@ test("progress to a target is the 8px segmented bar everywhere", () => {
 test("report bars over time highlight only the latest period", () => {
   assert.match(reports, /var tone = !spec\.stack && spec\.titles && s\.color === '--chart-data' && i < labels\.length - 1 \? '--chart-data-mid' : s\.color;/);
   assert.equal((reports.match(/fill: css\(tone, /g) || []).length, 2);
-  const ages = reports.split("\n").find((l) => l.includes("title: 'Ages'"));
-  assert.ok(ages && !/chart\(\{ title: 'Ages'[^}]*titles:/.test(ages), "the ages chart is not a time chart");
+});
+
+test("comparisons are pies that fill their tile, never bars (founder 2026-12-10: \"replace all bars pie graphs\")", async () => {
+  assert.match(reports, /function shares\(items, fmt, word\) \{ return pie\(items, fmt, word\); \}/);
+  assert.match(reports, /pie\(p\.ages\.map\(/, "the ages are a pie");
+  assert.ok(!/class="rp-funnel"/.test(reports), "the visitor steps are a pie");
+  assert.match(reports, /var size = Math\.floor\(stack \? Math\.min\(W - 24, H - keyH\) : Math\.min\(H - 8, W \* 0\.5\)\)/, "the ring grows with its tile");
+  assert.ok(!/class="br-bars"/.test(sunset), "the branch table has a small pie, not bars");
 });
 
 // Founder 2026-11-16: "these inconsistency in blocks, use our bigger blocks". A page's figures are the same block as

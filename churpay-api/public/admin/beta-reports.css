@@ -15,6 +15,19 @@
 /* a card with a chart is a column, so the chart takes the room left in a tall tile (founder 2026-12-10) */
 .card:has(> .rp-chart){display:flex;flex-direction:column}
 .card:has(> .rp-chart) > .range{align-self:flex-start}
+/* the pie fills its tile: the ring as big as the room allows, its key beside it (founder 2026-12-10) */
+.rp-pie{display:flex;align-items:center;justify-content:center;gap:clamp(16px,4%,40px)}
+.rp-pie.stack{flex-direction:column;gap:14px}
+.rp-pie svg{flex:none;display:block;overflow:visible}
+.rp-pie svg circle{transition:opacity .12s}
+.rp-pie-b{font-size:13px;font-weight:600;fill:var(--ink);font-variant-numeric:tabular-nums}
+.rp-pie-s{font-size:6px;fill:var(--muted)}
+.rp-pie-k{display:flex;flex-direction:column;gap:9px;min-width:0;flex:0 1 auto}
+.rp-pie.stack .rp-pie-k{width:100%}
+.rp-pie-k span{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13px;cursor:pointer;transition:opacity .12s}
+.rp-pie-k i{width:10px;height:10px;border-radius:3px}
+.rp-pie-k b{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-pie-k em{font-style:normal;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rp-svg{display:block;overflow:visible}
 .rp-svg .rp-gl{stroke:var(--line2,var(--line));stroke-width:1}
 .rp-svg .rp-tick{font-size:11px;fill:var(--muted);font-variant-numeric:tabular-nums}

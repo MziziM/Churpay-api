@@ -836,6 +836,12 @@
   function bigCard(title, big, line, rowsHtml, attr) {
     return card('', title, '', '<div class="close-num"><b class="num">' + esc(big) + '</b>' + (line ? '<span>' + esc(line) + '</span>' : '') + '</div>' + (rowsHtml ? '<div class="rows">' + rowsHtml + '</div>' : ''), attr);
   }
+  // a small pie of two parts for a table line (founder 2026-12-10: "replace all bars pie graphs"): the first part teal
+  function miniPie(a, b) {
+    var t = a + b, r = 9, c = 2 * Math.PI * r, la = t ? a / t * c : 0;
+    return '<svg viewBox="0 0 24 24" width="28" height="28" role="img" aria-label="' + (t ? Math.round(a / t * 100) + '% in' : 'nothing yet') + '"><circle cx="12" cy="12" r="' + r + '" fill="none" stroke="' + (t ? 'var(--chart-data-mid)' : 'var(--line)') + '" stroke-width="6"/>' +
+      (la ? '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="var(--chart-data)" stroke-width="6" stroke-dasharray="' + la.toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 12 12)"/>' : '') + '</svg>';
+  }
   function figTiles(items) { return '<div class="ov-tiles">' + items.map(function (x) { return '<div class="ov-tile"><span>' + esc(x[0]) + '</span><b class="num">' + esc(x[1]) + '</b>' + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }
   // one chart for every page (founder 2026-12-10: "do the church portal graphs"): a line, never columns standing on a
   // line, filling its tile; drawn by the Reports chart (beta-reports.js), which also gives the tap/point read-out
@@ -943,13 +949,12 @@
     if (!rows.length) return '';
     var top = Math.max.apply(null, rows.map(function (r) { return Math.max(num(r.moneyIn), num(r.moneyOut)); }).concat([1]));
     var body = rows.map(function (r) {
-      var inW = Math.round(num(r.moneyIn) / top * 100), outW = Math.round(num(r.moneyOut) / top * 100);
       return '<tr><td><span class="name">' + esc(r.name) + '</span>' + (r.isMain ? ' <em class="stw off">main</em>' : '') + '</td>' +
         '<td class="r num">' + money(num(r.giving)) + '<small class="br-sub">' + num(r.gifts) + ' gift' + (num(r.gifts) === 1 ? '' : 's') + '</small></td>' +
         '<td class="r num">' + money(num(r.otherIncome)) + '</td>' +
         '<td class="r num">' + money(num(r.spending)) + '</td>' +
         '<td class="r num">' + money(num(r.payroll)) + '</td>' +
-        '<td class="br-bars"><span class="in" style="width:' + inW + '%"></span><span class="out" style="width:' + outW + '%"></span></td>' +
+        '<td class="br-pie">' + miniPie(num(r.moneyIn), num(r.moneyOut)) + '</td>' +
         '<td class="r num"><b>' + money(num(r.net)) + '</b></td></tr>';
     }).join('');
     return '<section class="card sunset br-card" style="margin-top:14px"><h3>By branch</h3><div class="sub">' + esc(monthName()) + ' so far · money without a branch counts at the main branch</div>' +

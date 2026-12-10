@@ -71,7 +71,40 @@
   // such a line is drawn dark and dashed, and its key shows the same
   var PALE = { '--chart-data-soft': 1, '--faint': 1 };
   function lineLook(sv) { return PALE[sv.color] ? Object.assign({}, sv, { color: '--chart-data-dark', dash: true }) : sv; }
+  /* a pie (founder 2026-12-10: "replace all bars pie graphs and make sure pie graphs fills the tiles"): a ring as big as
+     the tile allows beside its key; touch or point at a slice and the middle shows that slice. spec: { items:[{label,
+     value, color?}], fmt:'money'|'count', word } */
+  var PIE_SHADES = ['--chart-data-dark', '--chart-data', '--chart-data-mid', '--chart-data-soft', '--muted'];
+  function drawPie(host) {
+    var sp = host.__pie; host.innerHTML = '';
+    var fmt = sp.fmt === 'money' ? money : count;
+    var items = (sp.items || []).filter(function (x) { return n(x.value) > 0; });
+    var total = items.reduce(function (a, x) { return a + n(x.value); }, 0);
+    var W = Math.max(200, Math.floor(host.clientWidth || 320)), H = Math.max(sp.min || 170, Math.floor(host.clientHeight || 0));
+    host.__w = Math.floor(host.clientWidth); host.__h = H;
+    var stack = W < 420; // a narrow tile puts the key under the ring
+    var keyH = items.length * 24 + 24;
+    var size = Math.floor(stack ? Math.min(W - 24, H - keyH) : Math.min(H - 8, W * 0.5)); size = Math.max(120, size);
+    var wrap = document.createElement('div'); wrap.className = 'rp-pie' + (stack ? ' stack' : ''); if (!stack) wrap.style.height = H + 'px'; host.appendChild(wrap);
+    var r = 38, c = 2 * Math.PI * r, at = 0, arcs = '';
+    items.forEach(function (x, i) {
+      var col = x.color || PIE_SHADES[i % PIE_SHADES.length], len = n(x.value) / (total || 1) * c;
+      arcs += '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="var(' + col + ')" stroke-width="18" stroke-dasharray="' + Math.max(0, len - (items.length > 1 ? 0.6 : 0)).toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '" transform="rotate(-90 50 50)" data-i="' + i + '" style="cursor:pointer"><title>' + esc(x.label + ': ' + fmt(x.value)) + '</title></circle>';
+      at += len;
+    });
+    if (!items.length) arcs = '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="18"/>';
+    var mid = function (big, small) { return '<text x="50" y="49" text-anchor="middle" class="rp-pie-b">' + esc(big) + '</text><text x="50" y="60" text-anchor="middle" class="rp-pie-s">' + esc(small) + '</text>'; };
+    wrap.innerHTML = '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" role="img" aria-label="' + esc(sp.word || '') + '">' + arcs + '<g class="rp-pie-m">' + mid(fmt(total), sp.word || 'in all') + '</g></svg>' +
+      '<div class="rp-pie-k">' + items.map(function (x, i) { return '<span data-i="' + i + '"><i style="background:var(' + (x.color || PIE_SHADES[i % PIE_SHADES.length]) + ')"></i><b>' + esc(x.label) + '</b><em>' + esc(fmt(x.value)) + ' · ' + Math.round(n(x.value) / (total || 1) * 100) + '%</em></span>'; }).join('') + '</div>';
+    var m = wrap.querySelector('.rp-pie-m'), on = -1;
+    var show = function (i) { on = i; if (i < 0) { m.innerHTML = mid(fmt(total), sp.word || 'in all'); } else { var x = items[i]; m.innerHTML = mid(Math.round(n(x.value) / (total || 1) * 100) + '%', x.label.length > 16 ? x.label.slice(0, 15) + '…' : x.label); } Array.prototype.forEach.call(wrap.querySelectorAll('[data-i]'), function (el) { el.style.opacity = i < 0 || +el.getAttribute('data-i') === i ? '' : '.35'; }); };
+    wrap.addEventListener('pointerover', function (ev) { if (ev.pointerType !== 'mouse') return; var t = ev.target.closest && ev.target.closest('[data-i]'); show(t ? +t.getAttribute('data-i') : -1); });
+    wrap.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') show(-1); });
+    wrap.addEventListener('pointerdown', function (ev) { var t = ev.target.closest && ev.target.closest('[data-i]'); var i = t ? +t.getAttribute('data-i') : -1; show(i === on ? -1 : i); });
+  }
+  function pie(items, fmt, word, min) { return '<div class="rp-chart rp-pie-host" data-rp-pie="' + esc(JSON.stringify({ items: items, fmt: fmt === money || fmt === 'money' ? 'money' : 'count', word: word || '', min: min || 170 })) + '" style="min-height:' + (min || 170) + 'px"></div>'; }
   function draw(host) {
+    if (host.__pie) return drawPie(host);
     var spec = host.__spec; if (!spec) return;
     // no columns: over time and across groups alike a chart is lines (founder 2026-12-10, after the owner portal:
     // "do the church portal graphs"); a stacked chart draws each part as its own line
@@ -141,7 +174,9 @@
     } else {
       if (spec.overlay) {
         var ov = spec.overlay, omax = Math.max.apply(null, ov.values.map(n).concat([1])) * 3.2, ow = Math.min(12, band * 0.4);
-        ov.values.forEach(function (val, i) { var h = (n(val) / omax) * ih; var r = node('rect', { x: (x(i) - ow / 2).toFixed(1), y: (top + ih - h).toFixed(1), width: ow.toFixed(1), height: Math.max(n(val) ? 1.5 : 0, h).toFixed(1), rx: 2, fill: css(ov.color, '#B8735E'), opacity: 0.8 }, root); node('title', {}, r, labels[i] + ' · ' + ov.name + ': ' + count(val)); });
+        // the small count under the main line is a dashed line on its own low scale, not columns (founder 2026-12-10)
+        void ow; var ol = lineLook({ color: ov.color }), opts = ov.values.map(function (val, i) { return x(i).toFixed(1) + ',' + (top + ih - (n(val) / omax) * ih).toFixed(1); }).join(' ');
+        node('polyline', { points: opts, fill: 'none', stroke: css(ol.color, '#B8735E'), 'stroke-width': 1.6, 'stroke-dasharray': '4 4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, root);
       }
       spec.series.forEach(function (s, si) {
         var runs = [], run = [];
@@ -193,7 +228,7 @@
     return '<svg class="rp-spark" viewBox="0 0 90 26" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="var(' + (v[v.length - 1] >= v[0] ? '--chart-data' : '--chart-data-dark') + ')" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function legend(items) { return '<div class="rp-legend">' + items.map(lineLook).map(function (it) { return '<span><i class="' + (it.dash ? 'dash' : '') + '" style="' + (it.dash ? 'border-top-color:var(' + it.color + ')' : 'background:var(' + it.color + ')') + '"></i>' + esc(it.name) + '</span>'; }).join('') + '</div>'; }
-  function shares(items, fmt) { var total = items.reduce(function (a, x) { return a + n(x.value); }, 0) || 1; return '<div class="rp-share">' + items.map(function (x) { var w = Math.max(1, Math.round((n(x.value) / total) * 100)); return '<div><b>' + esc(x.label) + '</b><span class="t"><i style="width:' + w + '%"></i></span><em>' + esc(fmt ? fmt(x.value) : w + '%') + '</em></div>'; }).join('') + '</div>'; }
+  function shares(items, fmt, word) { return pie(items, fmt, word); }
   function paintCharts(root) { $$('[data-rp-chart]', root).forEach(function (h) { var id = h.getAttribute('data-rp-chart'); if (chart.queue[id]) { h.__spec = chart.queue[id]; delete chart.queue[id]; } draw(h); }); }
 
   /* ---------- period ---------- */
@@ -252,10 +287,10 @@
     var digital = months.filter(function (x) { return x.digitalShare != null; });
     var last = digital.length ? digital[digital.length - 1].digitalShare : null, first = digital.length ? digital[0].digitalShare : null;
     var top = [
-      card('Giving by fund', periodWords() + ' · ' + money(g.total), byFund.length ? shares(byFund, money) : empty('No gifts in this period.'), 'rp-flat'),
+      card('Giving by fund', periodWords() + ' · ' + money(g.total), byFund.length ? shares(byFund, money, 'given') : empty('No gifts in this period.'), 'rp-flat'),
       card('How people give', 'Share given digitally, 12 months', (last != null ? '<div class="close-num"><b class="num">' + last + '%</b><span>digital in ' + esc(monthName(digital[digital.length - 1].month)) + (first != null && digital.length > 1 ? ' · ' + digitalMove(last - first) + ' since ' + esc(monthName(digital[0].month)) : '') + '</span></div>' : '') +
         (digital.length > 1 ? chart({ title: 'Digital share', height: 120, labels: digital.map(function (x) { return monthLabel(x.month); }), titles: digital.map(function (x) { return monthTitle(x.month); }), max: 100, fmt: function (v) { return Math.round(v) + '%'; }, series: [{ name: 'Digital', color: '--chart-data', values: digital.map(function (x) { return x.digitalShare; }), area: true }] }) : '') +
-        (byMethod.length ? shares(byMethod) : empty('No gifts in this period.')), 'rp-flat'),
+        (byMethod.length ? shares(byMethod, money, 'given') : empty('No gifts in this period.')), 'rp-flat'),
       card('Givers', 'People, not rands · ' + periodWords(), '<div class="kpis two"><div><span>Gave</span><b class="num">' + count(g.givers) + '</b></div><div><span>Give every month</span><b class="num">' + count(g.recurringGivers) + '</b></div></div>' +
         '<div class="kpis two"><div><span>Average gift</span><b class="num">' + money(g.averageGift) + '</b></div><div><span>Gifts</span><b class="num">' + count(g.gifts) + '</b></div></div>' +
         '<div class="rows">' + row('ob-gift', count(g.firstTimeGivers) + ' first-time giver' + (g.firstTimeGivers === 1 ? '' : 's'), 'Their first gift ever was in this period', g.firstTimeGivers ? 'new' : 'off', g.firstTimeGivers ? 'New' : 'None') +
@@ -296,11 +331,18 @@
     var p = state.data.people || {}, fu = p.funnel || {}, m = p.moments || {}, months = p.months || [];
     var steps = [['Came once', fu.came], ['Came back', fu.back], ['Joined a group', fu.grouped], ['Became members', fu.joined]];
     var top = Math.max(1, n(fu.came));
-    var funnel = fu.came ? '<div class="rp-funnel">' + steps.map(function (s, i) { return '<div><b>' + esc(s[0]) + '</b><span class="f f' + i + '" style="width:' + Math.max(12, Math.round((n(s[1]) / top) * 100)) + '%">' + count(s[1]) + '</span></div>'; }).join('') + '</div>' : empty('No first-time visitors in those weeks.');
+    // where each first-timer is now, one slice each, so the slices add up to everyone who came (founder 2026-12-10: pies)
+    void steps; void top;
+    var funnel = fu.came ? pie([
+      { label: 'Became members', value: n(fu.joined) },
+      { label: 'In a group', value: Math.max(0, n(fu.grouped) - n(fu.joined)) },
+      { label: 'Came back', value: Math.max(0, n(fu.back) - n(fu.grouped)) },
+      { label: 'Came once', value: Math.max(0, n(fu.came) - n(fu.back)), color: '--chart-data-soft' }
+    ], count, 'first-timers') : empty('No first-time visitors in those weeks.');
     return '<div class="sunset-page-head"><div><h3>People</h3><p>Is the church growing, who is new, who is drifting, and who is in it.</p></div></div>' +
       '<div class="rp-grid rp-grid-3">' +
       card('From visitor to member', 'First visits from ' + dayLabel(fu.from) + ' to ' + dayLabel(fu.to) + ', followed to today', funnel, 'rp-flat') +
-      card('Who is in the church', 'Ages, from date of birth · ' + count(p.withBirthday) + ' with one on record', (p.ages && p.withBirthday ? chart({ title: 'Ages', height: 150, bars: true, labels: p.ages.map(function (a) { return a.label; }), series: [{ name: 'People', color: '--chart-data', values: p.ages.map(function (a) { return a.count; }) }] }) : empty('Add dates of birth in People and the ages show here.')) +
+      card('Who is in the church', 'Ages, from date of birth · ' + count(p.withBirthday) + ' with one on record', (p.ages && p.withBirthday ? pie(p.ages.map(function (a) { return { label: a.label, value: a.count }; }), count, 'with a birthday') : empty('Add dates of birth in People and the ages show here.')) +
         '<div class="kpis two"><div><span>Women · men</span><b class="num">' + (n(p.women) + n(p.men) ? Math.round(n(p.women) / (n(p.women) + n(p.men)) * 100) + ' · ' + Math.round(n(p.men) / (n(p.women) + n(p.men)) * 100) : '—') + '</b></div><div><span>Families with children</span><b class="num">' + count(p.families) + '</b></div></div>', 'rp-flat') +
       card('Joined and left', 'People by month, 12 months', months.length ? chart({ title: 'Joined and left', height: 150, bars: true, labels: months.map(function (x) { return monthLabel(x.month); }), titles: months.map(function (x) { return monthTitle(x.month); }), series: [{ name: 'Joined', color: '--chart-data', values: months.map(function (x) { return x.joined; }) }, { name: 'Left or removed', color: '--chart-data-soft', values: months.map(function (x) { return x.left; }) }] }) + legend([{ name: 'Joined', color: '--chart-data' }, { name: 'Left or removed', color: '--chart-data-soft' }]) : empty('No one yet.'), 'rp-flat') + '</div>' +
       card('Moments that matter', periodWords() + ' · from Church Life', '<div class="rows">' +
@@ -318,8 +360,8 @@
       '<div class="rp-grid rp-grid-2-1">' +
       card('Attendance by service', 'Each week, last 12 weeks', byService.length ? chart({ title: 'Attendance by service', height: 200, bars: true, stack: true, labels: weeks.map(dayLabel), titles: weeks.map(function (w) { return 'Week of ' + dayLabel(w); }), series: byService }) + legend(byService) : empty('No services with attendance in the last 12 weeks.'), 'rp-flat') +
       card('The last service day', ls ? longDay(ls.date) : 'Nothing yet', ls ? '<div class="kpis two"><div><span>In person</span><b class="num">' + count(ls.inPerson) + '</b></div><div><span>Online</span><b class="num">' + count(ls.online) + '</b></div></div><div class="kpis two"><div><span>Children</span><b class="num">' + count(ls.children) + '</b></div><div><span>First-timers</span><b class="num">' + count(ls.firstTimers) + '</b></div></div>' +
-        (methods.length ? '<div class="rp-subhead">How people checked in</div>' + shares(methods) : '') : empty('Check-ins and headcounts show here.'), 'rp-flat') + '</div>' +
-      card("Couldn't come", periodWords() + ' · what people told the church', (s.apologies || []).length ? shares(s.apologies.map(function (a) { return { label: a.reason, value: a.count }; }), count) : empty('No one sent an apology in this period.'), 'rp-wide');
+        (methods.length ? '<div class="rp-subhead">How people checked in</div>' + shares(methods, null, 'checked in') : '') : empty('Check-ins and headcounts show here.'), 'rp-flat') + '</div>' +
+      card("Couldn't come", periodWords() + ' · what people told the church', (s.apologies || []).length ? shares(s.apologies.map(function (a) { return { label: a.reason, value: a.count }; }), count, 'apologies') : empty('No one sent an apology in this period.'), 'rp-wide');
   }
 
   function ministryPage() {
@@ -550,14 +592,15 @@
   }
   // every page's charts (Home, Giving, Church Life, Finance use this chart too): drawn when they arrive, and again
   // when their tile changes size, so a chart always fills its tile
-  var sizer = window.ResizeObserver ? new ResizeObserver(function (list) { list.forEach(function (e) { var h = e.target; if (!h.__spec || h.closest('#rpPrint')) return; if (Math.abs(Math.floor(h.clientWidth) - (h.__w || 0)) > 1 || Math.abs(Math.floor(h.clientHeight) - (h.__h || 0)) > 1) draw(h); }); }) : null;
+  var sizer = window.ResizeObserver ? new ResizeObserver(function (list) { list.forEach(function (e) { var h = e.target; if (!(h.__spec || h.__pie) || h.closest('#rpPrint')) return; if (Math.abs(Math.floor(h.clientWidth) - (h.__w || 0)) > 1 || Math.abs(Math.floor(h.clientHeight) - (h.__h || 0)) > 1) draw(h); }); }) : null;
   function paintNew(root) {
     $$('[data-rp-chart]', root || document).forEach(function (h) { var id = h.getAttribute('data-rp-chart'); if (!chart.queue[id] || !h.isConnected) return; h.__spec = chart.queue[id]; delete chart.queue[id]; draw(h); if (sizer) sizer.observe(h); });
+    $$('[data-rp-pie]', root || document).forEach(function (h) { if (h.__pie || !h.isConnected) return; try { h.__pie = JSON.parse(h.getAttribute('data-rp-pie')); } catch (e) { return; } drawPie(h); if (sizer) sizer.observe(h); });
     $$('[data-rp-spec]', root || document).forEach(function (h) { if (h.__spec || !h.isConnected) return; try { var sp = JSON.parse(h.getAttribute('data-rp-spec')); sp.fmt = sp.fmt === 'money' ? money : count; h.__spec = sp; } catch (e) { return; } draw(h); if (sizer) sizer.observe(h); });
   }
   paintNew(document);
   var paintQueued = false;
   new MutationObserver(function () { if (paintQueued) return; paintQueued = true; window.requestAnimationFrame(function () { paintQueued = false; paintNew(document); }); }).observe(document.documentElement, { childList: true, subtree: true });
-  window.ChurpayReports = { reload: load, scale: scale, chart: chart, count: count, money: money };
+  window.ChurpayReports = { reload: load, scale: scale, chart: chart, pie: pie, count: count, money: money };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

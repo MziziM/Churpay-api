@@ -38,7 +38,9 @@
     }).join('');
     var packs = (x.packs || []).map(function (p) {
       var r = raiseFor(p.id), o = openOrderFor(p.id);
-      var bar = r ? '<div class="gear-bar"><i style="width:' + Math.min(100, Math.round((r.raised / r.target) * 100)) + '%"></i></div><small class="gear-raised">' + rand(r.raised) + ' of ' + rand(r.target) + ' given to ' + esc(r.fundName) + (r.targetDate ? ' · by ' + day(r.targetDate) : '') + '</small>' : '';
+      var got = r ? Math.min(100, Math.round((r.raised / r.target) * 100)) : 0, rr = 9, cc = 2 * Math.PI * rr;
+      // raised against the target as a small pie (founder 2026-12-10: "replace all bars pie graphs")
+      var bar = r ? '<div class="gear-pie"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><circle cx="12" cy="12" r="' + rr + '" fill="none" stroke="var(--chart-data-soft)" stroke-width="6"/><circle cx="12" cy="12" r="' + rr + '" fill="none" stroke="var(--chart-data)" stroke-width="6" stroke-dasharray="' + (got / 100 * cc).toFixed(2) + ' ' + cc.toFixed(2) + '" transform="rotate(-90 12 12)"/></svg><b>' + got + '%</b></div><small class="gear-raised">' + rand(r.raised) + ' of ' + rand(r.target) + ' given to ' + esc(r.fundName) + (r.targetDate ? ' · by ' + day(r.targetDate) : '') + '</small>' : '';
       var acts = o ? stw((ORDER[o.status] || ['off'])[0], o.ref + ' · ' + (ORDER[o.status] || ['', o.status])[1])
         : (r ? '' : '<button type="button" class="chip dark" data-gear-raise="' + esc(p.id) + '">Raise for this</button>') + '<button type="button" class="chip' + (r && r.raised >= r.target ? ' dark' : '') + '" data-gear-order="' + esc(p.id) + '">Order</button>';
       return '<div class="gear-pack"><div class="gear-pic">' + svg(p.illo) + svg(p.illo2) + '</div><b>' + p.step + ' · ' + esc(p.name) + '</b><small>' + esc(p.blurb) + '</small>' +
@@ -172,7 +174,7 @@
     '.gear-pic{height:86px;border-radius:14px;background:var(--art-pale2,#f3eee6);display:flex;align-items:center;justify-content:center;gap:4px}.gear-pic svg{width:60px;height:56px}' +
     '.gear-pack b{font-weight:500;font-size:14px}.gear-pack>small{font-size:12px;color:var(--muted);line-height:1.4}.gear-pack ul{margin:2px 0 0;padding-left:18px;font-size:12.5px;line-height:1.5}' +
     '.gear-price{font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;margin-top:auto;padding-top:6px}.gear-price small{font-size:11.5px;color:var(--muted);font-weight:400}' +
-    '.gear-bar{height:8px;border-radius:999px;background:var(--art-pale2,#f3eee6);overflow:hidden}.gear-bar i{display:block;height:100%;background:var(--action,#0d9488)}.gear-raised{font-size:11.5px;color:var(--muted)}';
+    '.gear-pie{display:flex;align-items:center;gap:8px;margin-top:8px}.gear-pie b{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}.gear-bar{height:8px;border-radius:999px;background:var(--art-pale2,#f3eee6);overflow:hidden}.gear-bar i{display:block;height:100%;background:var(--action,#0d9488)}.gear-raised{font-size:11.5px;color:var(--muted)}';
   document.head.appendChild(css);
   window.ChurpayGear = { render: function (host) { state.host = host; bind(host); render(); load(); } };
 })();

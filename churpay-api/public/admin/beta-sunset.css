@@ -2495,3 +2495,7 @@ body.giving-off [data-money],body.giving-off [data-record-giving]{display:none!i
 /* On a phone a table that is wider than the screen scrolls inside its own box; it used to push the whole page
    sideways (People, 320 wide, found 2026-11-27). Tables stay tables; nothing else about them changes. */
 @media (max-width:640px){:is(.panel.has-sunset,.beta-full-panel) .page-table-wrap.beta-app-list{overflow-x:auto!important;-webkit-overflow-scrolling:touch;max-width:100%}}
+
+/* the branch table's in and out as a small pie (founder 2026-12-10) */
+.br-pie{width:56px;text-align:center}
+.br-pie svg{display:inline-block;vertical-align:middle}
