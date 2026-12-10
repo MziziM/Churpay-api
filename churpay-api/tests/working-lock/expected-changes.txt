@@ -8,3 +8,4 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
+* SCREEN owner/8/7-tab-2*   # Growth › App redrawn: three clear figures, plain Android and iPhone lines (founder 2026-12-10)
