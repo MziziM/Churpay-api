@@ -252,6 +252,68 @@
       if (svg && ev.pointerType === 'mouse' && !(ev.relatedTarget && svg.contains(ev.relatedTarget))) acHide(svg);
     });
   }
+  // Ring and column charts for Growth › App (founder 2026-12-10: "the bars can they also be graphs or pie graphs"):
+  // the portal's chart greens, figures in the page's type. Touch or move over a slice or a column for its figures.
+  var SHADES = ['var(--chart-data-dark)', 'var(--chart-data)', 'var(--chart-data-mid)', 'var(--chart-data-soft)'];
+  function ring(parts, word, note) {
+    var list = parts.filter(function (x) { return num(x.value) > 0; }), total = list.reduce(function (t, x) { return t + num(x.value); }, 0);
+    var R = 56, C = 2 * Math.PI * R, at = 0;
+    var slices = total ? list.map(function (x, i) {
+      var len = num(x.value) / total * C, pc = Math.round(num(x.value) / total * 100);
+      var c = '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="' + (x.color || SHADES[parts.indexOf(x) % SHADES.length]) + '" stroke-width="22" stroke-dasharray="' + Math.max(0, len - (list.length > 1 ? 1.5 : 0)).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-at).toFixed(2) + '" transform="rotate(-90 80 80)" data-dn-b="' + esc(count(x.value)) + '" data-dn-s="' + esc(x.label + ' · ' + pc + '%') + '" style="cursor:pointer"/>';
+      at += len; return c;
+    }).join('') : '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="22"/>';
+    var key = '<div class="dev-l" style="flex-direction:column;gap:6px;margin:0">' + parts.map(function (x, i) { var pc = total ? Math.round(num(x.value) / total * 100) : 0; return '<span><em style="background:' + (x.color || SHADES[i % SHADES.length]) + '"></em>' + esc(x.label + ' ' + count(x.value) + (total ? ' · ' + pc + '%' : '')) + '</span>'; }).join('') + '</div>';
+    return '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px">' +
+      '<svg viewBox="0 0 160 160" style="width:132px;height:132px;flex:none;touch-action:pan-y" role="img" aria-label="' + esc(word) + '" data-dn data-dn-b0="' + esc(count(total)) + '" data-dn-s0="' + esc(word) + '">' + slices +
+      '<text class="dn-b" x="80" y="80" text-anchor="middle" font-size="24" font-weight="600" fill="var(--ink)">' + esc(count(total)) + '</text><text class="dn-s" x="80" y="100" text-anchor="middle" font-size="11" fill="var(--muted)">' + esc(word) + '</text></svg>' +
+      '<div style="min-width:0;flex:1">' + key + (note ? '<div class="fine" style="margin-top:8px">' + esc(note) + '</div>' : '') + '</div></div>';
+  }
+  function columns(items, fmt, aria) {
+    // a few columns get a narrower drawing so their words stay readable in a narrow card
+    var n = items.length || 1, W = Math.min(640, Math.max(320, n * 128)), H = n <= 3 ? 150 : 210, T = 44, B = 28, gap = 18, cw = Math.min(90, (W - gap * (n + 1)) / n), start = (W - (cw * n + gap * (n - 1))) / 2;
+    var max = Math.max.apply(null, items.map(function (x) { return num(x.value); }).concat([1]));
+    var short = function (t) { t = String(t || ''); var room = Math.max(6, Math.floor((cw + gap - 4) / 6.2)); return t.length > room ? t.slice(0, room - 1) + '\u2026' : t; };
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;margin-top:10px;touch-action:pan-y" role="img" aria-label="' + esc(aria) + '" data-cols>' +
+      '<line x1="0" x2="' + W + '" y1="' + (H - B) + '" y2="' + (H - B) + '" stroke="var(--line)"/>' +
+      items.map(function (x, i) {
+        var h = Math.max(3, num(x.value) / max * (H - T - B)), cx = start + i * (cw + gap);
+        return '<g data-col-t="' + esc(x.label + ' · ' + fmt(x.value) + (x.note ? ' · ' + x.note : '')) + '" style="cursor:pointer"><rect x="' + cx.toFixed(1) + '" y="' + (H - B - h).toFixed(1) + '" width="' + cw.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="6" fill="' + (x.color || (i === 0 ? 'var(--chart-data)' : 'var(--chart-data-mid)')) + '"/>' +
+          '<rect x="' + cx.toFixed(1) + '" y="0" width="' + cw.toFixed(1) + '" height="' + (H - B) + '" fill="transparent"/>' +
+          '<text x="' + (cx + cw / 2).toFixed(1) + '" y="' + (H - B - h - 7).toFixed(1) + '" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">' + esc(fmt(x.value)) + '</text>' +
+          '<text x="' + (cx + cw / 2).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" font-size="11" fill="var(--muted)">' + esc(short(x.label)) + '</text></g>';
+      }).join('') +
+      '<g class="col-tip" style="display:none" pointer-events="none"><rect y="2" height="20" rx="10" fill="var(--ink)"/><text y="16" font-size="11.5" fill="var(--card)" text-anchor="middle"></text></g></svg>';
+  }
+  if (!window.__dnListen) {
+    window.__dnListen = true;
+    var dnReset = function (svg) { svg.querySelector('.dn-b').textContent = svg.getAttribute('data-dn-b0'); svg.querySelector('.dn-s').textContent = svg.getAttribute('data-dn-s0'); Array.prototype.forEach.call(svg.querySelectorAll('circle[data-dn-b]'), function (c) { c.style.opacity = ''; }); };
+    var colReset = function (svg) { svg.querySelector('.col-tip').style.display = 'none'; Array.prototype.forEach.call(svg.querySelectorAll('[data-col-t] rect'), function (r) { r.style.opacity = ''; }); };
+    var dnPick = function (ev) {
+      var t = ev.target; if (!t || !t.closest) return;
+      var slice = t.closest('circle[data-dn-b]'), col = t.closest('[data-col-t]');
+      if (slice) { var svg = slice.ownerSVGElement; svg.querySelector('.dn-b').textContent = slice.getAttribute('data-dn-b'); svg.querySelector('.dn-s').textContent = slice.getAttribute('data-dn-s'); Array.prototype.forEach.call(svg.querySelectorAll('circle[data-dn-b]'), function (c) { c.style.opacity = c === slice ? '' : '.35'; }); }
+      if (col) {
+        var sv = col.ownerSVGElement, tip = sv.querySelector('.col-tip'), txt = tip.querySelector('text'), bg = tip.querySelector('rect'), bar = col.querySelector('rect');
+        var label = col.getAttribute('data-col-t'), vw = sv.viewBox.baseVal.width, tw = label.length * 6.3 + 20, cx = Math.max(tw / 2 + 2, Math.min(vw - tw / 2 - 2, +bar.getAttribute('x') + +bar.getAttribute('width') / 2));
+        txt.textContent = label; txt.setAttribute('x', cx); bg.setAttribute('x', cx - tw / 2); bg.setAttribute('width', tw); tip.style.display = '';
+        Array.prototype.forEach.call(sv.querySelectorAll('[data-col-t]'), function (g) { g.querySelector('rect').style.opacity = g === col ? '' : '.45'; });
+      }
+    };
+    document.addEventListener('pointerover', dnPick);
+    document.addEventListener('pointerdown', function (ev) {
+      var inside = ev.target && ev.target.closest && ev.target.closest('svg[data-dn],svg[data-cols]');
+      Array.prototype.forEach.call(document.querySelectorAll('svg[data-dn]'), function (o) { if (o !== inside) dnReset(o); });
+      Array.prototype.forEach.call(document.querySelectorAll('svg[data-cols]'), function (o) { if (o !== inside) colReset(o); });
+      dnPick(ev);
+    });
+    document.addEventListener('pointerout', function (ev) {
+      if (ev.pointerType !== 'mouse') return;
+      var svg = ev.target && ev.target.closest && ev.target.closest('svg[data-dn],svg[data-cols]');
+      if (!svg || (ev.relatedTarget && svg.contains(ev.relatedTarget))) return;
+      if (svg.hasAttribute('data-dn')) dnReset(svg); else colReset(svg);
+    });
+  }
   var ANALYTIC_CSS = '<style>.wks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}.wk{background:var(--card);border-radius:16px;padding:12px 14px}.wk b{display:block;font-size:24px}.wk span{color:var(--muted);font-size:12px}' +
       '.hb{display:grid;gap:8px;margin-top:8px}.hb-row{display:grid;grid-template-columns:minmax(0,1.3fr) 2fr auto;gap:10px;align-items:center;font-size:13px}.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb-t{background:var(--line);border-radius:6px;height:10px;overflow:hidden}.hb-t i{display:block;height:100%;border-radius:6px;background:var(--chart-data-mid)}.hb-row b{font-size:12.5px;min-width:44px;text-align:right}' +
       '.dev{display:flex;height:16px;border-radius:8px;overflow:hidden;margin-top:12px;background:var(--line)}.dev i{display:block;height:100%}.dev-l{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}.dev-l em{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}</style>';
@@ -323,33 +385,25 @@
       '</div>';
     var weeks = arr(a.weekly).map(function (w) { return { date: w.weekStart, downloads: num(w.play) + num(w.appStore), accounts: num(w.accounts) }; });
     var trend = plainCard('Downloads and new accounts each week', 'Last 12 weeks · solid downloads, dashed new accounts', areaChart(weeks, 'downloads', 'accounts', 'Downloads and new accounts each week', ['download', 'downloads', 'new account', 'new accounts', 'Week of ']));
-    var funnel = hbars([{ label: 'Downloaded', value: dl30 }, { label: 'Made an account', value: num(acc.new30) }], count) +
-      '<div class="fine" style="margin:6px 0 14px">' + esc(bothStores ? rate(num(acc.new30), dl30) + ' of the last 30 days’ downloads made an account' : 'Downloads are Android only until the App Store numbers come in') + '</div>' +
-      hbars([{ label: 'Have an account', value: num(acc.total) }, { label: 'Opened it, 30 days', value: opened30 }, { label: 'Opened it, 7 days', value: opened7 }], count) +
+    var funnel = (bothStores ? '<div class="fine">Last 30 days</div>' + columns([{ label: 'Downloaded', value: dl30 }, { label: 'Made an account', value: num(acc.new30), note: rate(num(acc.new30), dl30) + ' of downloads' }], count, 'Downloads against new accounts') : '<div class="fine">Downloads are Android only until the App Store numbers come in</div>') +
+      '<div class="fine" style="margin-top:10px">Using it</div>' + columns([{ label: 'Have an account', value: num(acc.total) }, { label: 'Opened, 30 days', value: opened30, note: rate(opened30, num(acc.total)) + ' of accounts' }, { label: 'Opened, 7 days', value: opened7, note: rate(opened7, opened30) + ' of this month\u2019s' }], count, 'Accounts against people opening the app') +
       '<div class="fine" style="margin-top:6px">' + esc(rate(opened30, num(acc.total)) + ' of accounts used it this month · ' + rate(opened7, opened30) + ' of those came back this week') + '</div>';
     var steps = plainCard('From download to using it', 'Where people drop off', funnel);
     var installed = arr(a.installedTrend);
     var base = plainCard('Android phones with Churpay', installed.length ? 'Installed each day · last ' + installed.length + ' days · Google Play' : 'Google Play',
       installed.length > 1 ? areaChart(installed, 'activeDevices', null, 'Android phones with Churpay installed', ['phone', 'phones']) : '<div class="rows">' + (reading(p) ? row('ob-people', 'No daily count yet', 'Google Play sends it a few days late', 'off', '-') : row('ob-bell', 'Android numbers are not coming in', p.lastError || 'Not connected yet', 'wait', 'Waiting')) + '</div>');
-    // each kind of phone with its own shade; a part with nothing is left out of the bar but kept in the key
-    var KINDS = [['Android', 'var(--chart-data)'], ['Huawei', 'var(--chart-data-mid)'], ['iPhone', 'var(--chart-data-soft)']];
-    var split = function (title, values, note) {
-      var t = values.reduce(function (x, v) { return x + num(v); }, 0) || 1;
-      return '<div class="fine" style="margin-top:12px">' + esc(title) + '</div><div class="dev">' + values.map(function (v, i) { return num(v) ? '<i style="width:' + (num(v) / t * 100).toFixed(1) + '%;background:' + KINDS[i][1] + '"></i>' : ''; }).join('') + '</div>' +
-        '<div class="dev-l">' + values.map(function (v, i) { return v == null ? '' : '<span><em style="background:' + KINDS[i][1] + '"></em>' + esc(KINDS[i][0] + ' ' + count(v) + ' · ' + Math.round(num(v) / t * 100) + '%') + '</span>'; }).join('') + '</div>' + (note ? '<div class="fine" style="margin-top:4px">' + esc(note) + '</div>' : '');
-    };
     var problems = [[p, 'Android (Google Play)'], [s, 'iPhone (App Store)']].filter(function (x) { return !reading(x[0]) || x[0].lastError; })
       .map(function (x) { var st = x[0]; return row('ob-bell', x[1] + ' downloads are not coming in', st.lastError || (arr(st.missing).length ? 'The server is missing the App Store Connect ' + arr(st.missing).join(', ') : 'Not connected yet'), 'wait', 'Waiting'); }).join('');
     var updated = [p, s].filter(reading).map(function (st) { return st.lastOkAt; }).filter(Boolean).sort()[0];
-    var kinds = plainCard('Android, Huawei and iPhone', 'Last 30 days',
-      split('Downloads', [reading(p) ? num(p.last30) : null, null, reading(s) ? num(s.last30) : null], 'Huawei AppGallery does not send its download numbers to Churpay yet') +
-      split('Opened the app', [num(android.active30), num(huawei.active30), num(iphone.active30)]) +
+    var kinds = plainCard('Android, Huawei and iPhone', 'Last 30 days · touch a slice',
+      '<div class="fine">Downloads</div>' + ring([{ label: 'Android', value: reading(p) ? num(p.last30) : 0 }, { label: 'iPhone', value: reading(s) ? num(s.last30) : 0, color: SHADES[2] }], 'downloads', (reading(s) ? '' : 'iPhone numbers are not in yet · ') + 'Huawei AppGallery does not send its numbers to Churpay yet') +
+      '<div class="fine" style="margin-top:14px">Opened the app</div>' + ring([{ label: 'Android', value: num(android.active30) }, { label: 'Huawei', value: num(huawei.active30) }, { label: 'iPhone', value: num(iphone.active30) }], 'people') +
       (problems ? '<div class="rows" style="margin-top:12px">' + problems + '</div>' : '') +
       (updated ? '<div class="fine" style="margin-top:12px">' + esc('Store numbers updated ' + (K.ago(updated) || 'today') + ' · read every six hours') + '</div>' : ''));
-    var ch = arr(a.churches).map(function (c) { return { label: c.name + ' · ' + count(c.onApp) + ' of ' + count(c.people), value: c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0 }; }).sort(function (x, y) { return y.value - x.value; });
+    var ch = arr(a.churches).map(function (c) { return { name: c.name, counts: count(c.onApp) + ' of ' + count(c.people) + ' people', value: c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0 }; }).sort(function (x, y) { return y.value - x.value; });
     var onApp = arr(a.churches).reduce(function (t, c) { return t + num(c.onApp); }, 0), people = arr(a.churches).reduce(function (t, c) { return t + num(c.people); }, 0);
-    var churches = plainCard('Churches on the app', 'Share of each church’s people with an account in the app',
-      (ch.length ? hbars(ch, function (v) { return v + '%'; }) + '<div class="fine" style="margin-top:8px">' + esc('Across these churches ' + rate(onApp, people) + ' of people are on the app · ' + plural(ch.filter(function (c) { return c.value >= 50; }).length, 'church is', 'churches are') + ' past half') + '</div>' : '<div class="fine">No church has app accounts yet</div>'));
+    var churches = plainCard('Churches on the app', 'Share of each church\u2019s people with an account in the app · touch a column',
+      (ch.length ? columns(ch.slice(0, 8).map(function (c) { return { label: c.name, value: c.value, note: c.counts }; }), function (v) { return v + '%'; }, 'Share of each church on the app') + '<div class="fine" style="margin-top:8px">' + esc('Across these churches ' + rate(onApp, people) + ' of people are on the app · ' + plural(ch.filter(function (c) { return c.value >= 50; }).length, 'church is', 'churches are') + ' past half' + (ch.length > 8 ? ' · the top 8 of ' + ch.length + ' shown' : '')) + '</div>' : '<div class="fine">No church has app accounts yet</div>'));
     // versions in use (founder 2026-12-10: "and versions that are active we need to see"): phones report it when they
     // register for notifications, so a phone on an app older than that shows as "Version not sent yet"
     var dayShort = function (v) { var d = K.dt(v); return d ? d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : ''; };
@@ -361,9 +415,11 @@
     var vname = function (v) { return v.version ? (({ ios: 'iPhone ', android: 'Android ', huawei: 'Huawei ' })[v.platform] || '') + v.version + (v.updateDay ? ' · update of ' + dayShort(v.updateDay) : ' · as installed') : 'Version not sent yet'; };
     var latest = {}; known.forEach(function (v) { if (!latest[v.platform] || newer(v, latest[v.platform]) > 0) latest[v.platform] = v; });
     var onLatest = known.filter(function (v) { var l = latest[v.platform]; return l && v.version === l.version && v.updateDay === l.updateDay; }).reduce(function (t, v) { return t + num(v.people); }, 0);
-    var vrows = vlist.slice().sort(function (x, y) { return num(y.people) - num(x.people); }).map(function (v) { return { label: vname(v), value: num(v.people) }; });
-    var versions = plainCard('Versions in use', 'Phones that opened the app in the last 30 days',
-      vtotal ? hbars(vrows, count) + '<div class="fine" style="margin-top:8px">' + esc(known.length ? rate(onLatest, vtotal) + ' are on the newest version · ' + plural(vlist.length, 'version', 'versions') + ' in use' : 'Phones send their version from the next app update, as they open it') + '</div>'
+    var vsorted = vlist.slice().sort(function (x, y) { return num(y.people) - num(x.people); });
+    var vparts = vsorted.slice(0, 3).map(function (v) { return { label: vname(v), value: num(v.people) }; });
+    if (vsorted.length > 3) vparts.push({ label: 'Other versions', color: 'var(--muted)', value: vsorted.slice(3).reduce(function (t, v) { return t + num(v.people); }, 0) });
+    var versions = plainCard('Versions in use', 'Phones that opened the app in the last 30 days · touch a slice',
+      vtotal ? ring(vparts, 'phones', known.length ? rate(onLatest, vtotal) + ' are on the newest version · ' + plural(vlist.length, 'version', 'versions') + ' in use' : 'Phones send their version from the next app update, as they open it')
         : '<div class="fine">No phone has opened the app in the last 30 days</div>');
     return subview(ANALYTIC_CSS + kpis +
       '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr">' + trend + steps + base + kinds + '</div>' +

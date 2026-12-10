@@ -8,5 +8,4 @@
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
 
-* SCREEN owner/8/7-tab-2*   # Growth › App: charts answer to touch, Huawei on its own (founder 2026-12-10)
-* GET /super/portal   # the App page reads its numbers again every minute while open (founder 2026-12-10)
+* SCREEN owner/8/7-tab-2*   # Growth › App: ring and column charts in place of the bars (founder 2026-12-10)
