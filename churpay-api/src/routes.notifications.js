@@ -51,6 +51,16 @@ function maskPushToken(token) {
   return `${raw.slice(0, 12)}...${raw.slice(-8)}`;
 }
 
+// The app's store version ("1.0.9") and the over-the-air update it runs (2026-12-10, Growth › App versions).
+// Anything odd is dropped rather than refused: an older app sends none of it and still registers.
+export function pushTokenAppVersion(body = {}) {
+  const version = typeof body.appVersion === "string" && /^\d+(\.\d+){0,3}$/.test(body.appVersion.trim()) ? body.appVersion.trim() : null;
+  const updateId = version && typeof body.appUpdateId === "string" && /^[A-Za-z0-9-]{1,64}$/.test(body.appUpdateId.trim()) ? body.appUpdateId.trim() : null;
+  const at = version && body.appUpdateAt ? new Date(body.appUpdateAt) : null;
+  const updateAt = at && !Number.isNaN(at.getTime()) && at.getTime() <= Date.now() + 864e5 ? at.toISOString() : null;
+  return { version, updateId, updateAt };
+}
+
 router.post("/push-tokens/register", requireAuth, async (req, res) => {
   try {
     let token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
@@ -72,19 +82,23 @@ router.post("/push-tokens/register", requireAuth, async (req, res) => {
       return res.status(400).json({ error: "deviceId is too long" });
     }
 
+    const app = pushTokenAppVersion(req.body);
     const stats = await db.tx(async (t) => {
       await t.none(
         `
-        insert into push_tokens (member_id, token, platform, device_id, created_at, last_seen_at, revoked_at)
-        values ($1,$2,$3,$4,now(),now(),null)
+        insert into push_tokens (member_id, token, platform, device_id, created_at, last_seen_at, revoked_at, app_version, app_update_id, app_update_at)
+        values ($1,$2,$3,$4,now(),now(),null,$5,$6,$7)
         on conflict (token) do update set
           member_id = excluded.member_id,
           platform = coalesce(excluded.platform, push_tokens.platform),
           device_id = coalesce(excluded.device_id, push_tokens.device_id),
           last_seen_at = now(),
-          revoked_at = null
+          revoked_at = null,
+          app_version = coalesce(excluded.app_version, push_tokens.app_version),
+          app_update_id = case when excluded.app_version is not null then excluded.app_update_id else push_tokens.app_update_id end,
+          app_update_at = case when excluded.app_version is not null then excluded.app_update_at else push_tokens.app_update_at end
         `,
-        [req.user.id, token, platform, deviceId]
+        [req.user.id, token, platform, deviceId, app.version, app.updateId, app.updateAt]
       );
 
       if (deviceId) {

@@ -4,7 +4,7 @@ import zlib from "node:zlib";
 
 process.env.DATABASE_URL ||= "postgresql://localhost:5432/churpay_unit_unused";
 const { decodeReport, parsePlayInstalls, parseAppleDownloads, appleConfig } = await import("../src/app-store-stats.js");
-const { weekOf, weeklyDownloads } = await import("../src/routes.super-app-stats.js");
+const { weekOf, weeklyDownloads, sumDays } = await import("../src/routes.super-app-stats.js");
 
 test("a Play install report (UTF-16 CSV) becomes a row a day", () => {
   const csv = "Date,Package Name,Daily Device Installs,Daily Device Uninstalls,Daily Device Upgrades,Total User Installs,Daily User Installs,Daily User Uninstalls,Active Device Installs\n2026-10-01,com.churgroup.churpaydemo,4,1,2,300,4,1,151\n2026-10-02,com.churgroup.churpaydemo,\"1,204\",0,0,300,3,0,152\n";
@@ -30,4 +30,25 @@ test("downloads add up by week (Monday first)", () => {
   assert.equal(weekOf("2026-10-15"), "2026-10-12");
   const weeks = weeklyDownloads([{ day: "2026-10-13", store: "PLAY", downloads: 3 }, { day: "2026-10-14", store: "APP_STORE", downloads: 2 }, { day: "2026-10-06", store: "PLAY", downloads: 1 }], 2, new Date("2026-10-15T10:00:00Z"));
   assert.deepEqual(weeks, [{ weekStart: "2026-10-05", play: 1, appStore: 0 }, { weekStart: "2026-10-12", play: 3, appStore: 2 }]);
+});
+
+test("Growth › App compares the last 30 days with the 30 before (2026-12-10)", () => {
+  const today = new Date("2026-12-10T10:00:00Z");
+  const rows = [
+    { day: "2026-12-09", store: "PLAY", downloads: 4 }, { day: "2026-11-10", store: "PLAY", downloads: 2 },
+    { day: "2026-11-09", store: "PLAY", downloads: 7 }, { day: "2026-10-11", store: "PLAY", downloads: 1 },
+    { day: "2026-10-10", store: "PLAY", downloads: 50 }, { day: "2026-11-20", store: "APP_STORE", downloads: 9 },
+  ];
+  assert.equal(sumDays(rows, "PLAY", 30, 0, "downloads", today), 6);
+  assert.equal(sumDays(rows, "PLAY", 60, 30, "downloads", today), 8);
+  assert.equal(sumDays(rows, "APP_STORE", 60, 30, "downloads", today), 0);
+});
+
+test("a phone's app version is kept only when it looks like one (Versions in use, 2026-12-10)", async () => {
+  const { pushTokenAppVersion } = await import("../src/routes.notifications.js");
+  assert.deepEqual(pushTokenAppVersion({ appVersion: "1.0.9", appUpdateId: "a1b2-c3", appUpdateAt: "2026-12-08T10:00:00Z" }), { version: "1.0.9", updateId: "a1b2-c3", updateAt: "2026-12-08T10:00:00.000Z" });
+  assert.deepEqual(pushTokenAppVersion({}), { version: null, updateId: null, updateAt: null });
+  assert.deepEqual(pushTokenAppVersion({ appVersion: "<script>", appUpdateId: "x" }), { version: null, updateId: null, updateAt: null });
+  assert.equal(pushTokenAppVersion({ appVersion: "1.0.9", appUpdateId: "bad id!", appUpdateAt: "never" }).updateId, null);
+  assert.equal(pushTokenAppVersion({ appVersion: "1.0.9", appUpdateAt: "2099-01-01" }).updateAt, null);
 });

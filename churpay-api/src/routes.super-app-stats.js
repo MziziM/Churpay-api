@@ -34,23 +34,32 @@ export function weeklyDownloads(rows, weeks = 12, today = new Date()) {
   return out;
 }
 
+/** Sum of a store's field over the days from `fromAgo` (inclusive, more days back) to `toAgo` (exclusive). */
+export function sumDays(daily, store, fromAgo, toAgo = 0, field = "downloads", today = new Date()) {
+  const day = (n) => new Date(today.getTime() - n * 864e5).toISOString().slice(0, 10);
+  const from = day(fromAgo), to = day(toAgo);
+  return daily.filter((r) => r.store === store && r.day >= from && (toAgo === 0 || r.day < to)).reduce((t, r) => t + (Number(r[field]) || 0), 0);
+}
+
 export function createAppStatsRouter({ db, requireSuperRole }) {
   const router = express.Router();
   const requireOwner = requireSuperRole("OWNER");
 
   router.get("/app-stats", requireOwner, async (req, res, next) => {
     try {
-      const [daily, sync, accounts, phones, churches] = await Promise.all([
+      const [daily, sync, accounts, phones, churches, accountWeeks, versions] = await Promise.all([
         db.any(`select day::text as day, store, downloads, redownloads, updates, uninstalls, active_devices as "activeDevices" from app_store_daily where day >= current_date - 400 order by day`).catch(() => []),
         db.any(`select store, last_try_at as "lastTryAt", last_ok_at as "lastOkAt", last_error as "lastError" from app_store_sync`).catch(() => []),
         db.one(
           `select count(*)::int as total,
                   count(*) filter (where m.created_at >= now() - interval '7 days')::int as "new7",
-                  count(*) filter (where m.created_at >= now() - interval '30 days')::int as "new30"
+                  count(*) filter (where m.created_at >= now() - interval '30 days')::int as "new30",
+                  count(*) filter (where m.created_at >= now() - interval '60 days' and m.created_at < now() - interval '30 days')::int as "prev30"
              from members m where ${PERSON} and ${APP_ACCOUNT} and ${NOT_DEMO_CHURCH("m.church_id")}`),
         db.any(
           `select lower(coalesce(t.platform, 'other')) as platform, count(distinct t.member_id)::int as people,
-                  count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '30 days')::int as "active30"
+                  count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '30 days')::int as "active30",
+                  count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '7 days')::int as "active7"
              from push_tokens t join members m on m.id = t.member_id
             where t.revoked_at is null and ${PERSON} and ${NOT_DEMO_CHURCH("m.church_id")}
             group by 1 order by 2 desc`),
@@ -63,6 +72,21 @@ export function createAppStatsRouter({ db, requireSuperRole }) {
             group by c.id, c.name
            having count(m.id) filter (where ${APP_ACCOUNT}) > 0
             order by 4 desc, 3 desc limit 25`),
+        db.any(
+          `select (m.created_at at time zone 'Africa/Johannesburg')::date::text as day, count(*)::int as n
+             from members m where ${PERSON} and ${APP_ACCOUNT} and ${NOT_DEMO_CHURCH("m.church_id")}
+              and m.created_at >= now() - interval '91 days'
+            group by 1`).catch(() => []),
+        // the version each phone that opened the app in 30 days runs: store version and the update on top of it
+        db.any(
+          `select lower(coalesce(t.platform, 'other')) as platform, t.app_version as version,
+                  (max(t.app_update_at) at time zone 'Africa/Johannesburg')::date::text as "updateDay",
+                  count(distinct t.member_id)::int as people,
+                  count(distinct t.member_id) filter (where t.last_seen_at >= now() - interval '7 days')::int as "active7"
+             from push_tokens t join members m on m.id = t.member_id
+            where t.revoked_at is null and t.last_seen_at >= now() - interval '30 days' and ${PERSON} and ${NOT_DEMO_CHURCH("m.church_id")}
+            group by 1, 2, t.app_update_id
+            order by 4 desc limit 30`).catch(() => []),
       ]);
       const sum = (store, days, field = "downloads") => {
         const from = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
@@ -76,19 +100,26 @@ export function createAppStatsRouter({ db, requireSuperRole }) {
           play: {
             connected: Boolean(playServiceAccount()), ...syncOf("PLAY"),
             last7: sum("PLAY", 7), last30: sum("PLAY", 30), allTime: sum("PLAY", 400),
-            uninstalls30: sum("PLAY", 30, "uninstalls"), activeDevices: lastPlay?.activeDevices ?? null, activeOn: lastPlay?.day || null,
+            prev30: sumDays(daily, "PLAY", 60, 30), uninstalls30: sum("PLAY", 30, "uninstalls"), activeDevices: lastPlay?.activeDevices ?? null, activeOn: lastPlay?.day || null,
             firstDay: daily.find((r) => r.store === "PLAY")?.day || null,
           },
           appStore: {
             connected: apple.missing.length === 0, missing: apple.missing, ...syncOf("APP_STORE"),
             last7: sum("APP_STORE", 7), last30: sum("APP_STORE", 30), allTime: sum("APP_STORE", 400),
-            redownloads30: sum("APP_STORE", 30, "redownloads"),
+            prev30: sumDays(daily, "APP_STORE", 60, 30), redownloads30: sum("APP_STORE", 30, "redownloads"),
             firstDay: daily.find((r) => r.store === "APP_STORE")?.day || null,
           },
         },
-        weekly: weeklyDownloads(daily, 12),
+        weekly: weeklyDownloads(daily, 12).map((w) => ({
+          ...w,
+          accounts: accountWeeks.filter((a) => weekOf(a.day) === w.weekStart).reduce((t, a) => t + (Number(a.n) || 0), 0),
+        })),
+        // Android phones with Churpay installed, day by day (Google Play reports it; the App Store does not)
+        installedTrend: daily.filter((r) => r.store === "PLAY" && r.activeDevices != null && r.day >= new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10))
+          .map((r) => ({ date: r.day, activeDevices: Number(r.activeDevices) || 0 })),
         accounts,
         phones,
+        versions,
         churches,
       });
     } catch (err) {
