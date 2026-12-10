@@ -161,10 +161,10 @@
     if(document.fonts&&document.fonts.status!=='loaded'&&!canvas.__fontWait){ canvas.__fontWait=1; document.fonts.ready.then(function(){ drawAhead(canvas,points); }); return; }
     var css=getComputedStyle(document.documentElement); var tok=function(n,f){ return (css.getPropertyValue(n)||'').trim()||f; }; var ink=tok('--muted','#5B6360'); var FONT={family:"Figtree, -apple-system, system-ui, sans-serif",size:11};
     var tone={past:tok('--chart-data-mid','#9ED9CF'),now:tok('--chart-data','#09A895'),ahead:tok('--chart-data-soft','#E3F4F1')};
-    try{ new window.Chart(canvas,{type:'bar',data:{labels:points.map(function(p){ return monthLabel(p.month,true); }),datasets:[
-      {label:'Cash',data:points.map(function(p){ return p.cashCents/100; }),backgroundColor:points.map(function(p){ return tone[p.kind]||tone.past; }),borderRadius:4,maxBarThickness:36}
-    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return (points[c.dataIndex].kind==='ahead'?'Expected':'Cash')+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
-      scales:{x:{grid:{display:false},ticks:{color:ink,font:FONT}},y:{ticks:{color:ink,font:FONT,callback:function(v){ return (v<0?'−':'')+'R'+(Math.abs(v)>=1000?Math.round(Math.abs(v)/1000)+'k':Math.abs(v)); }},grid:{color:tok('--chart-fill','#F0F2F0')},border:{display:false}}}}}); }catch(_e){}
+    try{ new window.Chart(canvas,{type:'line',data:{labels:points.map(function(p){ return monthLabel(p.month,true); }),datasets:[
+      {label:'Cash',data:points.map(function(p){ return p.cashCents/100; }),borderColor:tone.now,backgroundColor:tone.ahead,fill:true,tension:0.35,borderWidth:2,pointRadius:points.map(function(p){ return p.kind==='now'?4:0; }),pointBackgroundColor:tone.now,pointHoverRadius:5,segment:{borderDash:function(ctx){ return points[ctx.p1DataIndex]&&points[ctx.p1DataIndex].kind==='ahead'?[5,4]:undefined; }}}
+    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return (points[c.dataIndex].kind==='ahead'?'Expected':'Cash')+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
+      scales:{x:{grid:{display:false},border:{display:false},ticks:{color:ink,font:FONT}},y:{ticks:{color:ink,font:FONT,callback:function(v){ return (v<0?'−':'')+'R'+(Math.abs(v)>=1000?String(Math.round(Math.abs(v)/100)/10).replace('.',',')+'k':Math.abs(v)); },maxTicksLimit:5},grid:{display:false},border:{display:false}}}}}); }catch(_e){}
   }
   function bankCard(){
     var c=LockUI.card('Matches the bank','The balance at each month end, against the one before plus everything recorded in between');
@@ -190,10 +190,10 @@
     if(document.fonts&&document.fonts.status!=='loaded'&&!canvas.__fontWait){ canvas.__fontWait=1; document.fonts.ready.then(function(){ drawChart(canvas); }); return; }
     var ms=months(); var labels=ms.map(function(m){ return monthLabel(m.month,true); });
     var css=getComputedStyle(document.documentElement); var ink=(css.getPropertyValue('--muted')||'#5B6360').trim()||'#5B6360'; var tok=function(n,f){ return (css.getPropertyValue(n)||'').trim()||f; }; var FONT={family:"Figtree, -apple-system, system-ui, sans-serif",size:11};
-    try{ new window.Chart(canvas,{type:'bar',data:{labels:labels,datasets:[
-      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),backgroundColor:ms.map(function(_m,i){ return i===ms.length-1?tok('--chart-data','#09A895'):tok('--chart-data-mid','#9ED9CF'); }),borderRadius:4,maxBarThickness:36}
-    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
-      scales:{x:{grid:{display:false},ticks:{color:ink,font:FONT}},y:{ticks:{color:ink,font:FONT,callback:function(v){ return 'R'+(Math.abs(v)>=1000?Math.round(v/1000)+'k':v); }},grid:{color:tok('--chart-fill','#F0F2F0')},border:{display:false}}}}}); }catch(_e){}
+    try{ new window.Chart(canvas,{type:'line',data:{labels:labels,datasets:[
+      {label:'Income',data:ms.map(function(m){ return m.income.total/100; }),borderColor:tok('--chart-data','#09A895'),backgroundColor:tok('--chart-data-soft','#E3F4F1'),fill:true,tension:0.35,borderWidth:2,pointRadius:ms.map(function(_m,i){ return i===ms.length-1?4:0; }),pointBackgroundColor:tok('--chart-data','#09A895'),pointHoverRadius:5}
+    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){ return c.dataset.label+': R '+Math.round(c.parsed.y||0).toLocaleString('en-ZA'); }}}},
+      scales:{x:{grid:{display:false},border:{display:false},ticks:{color:ink,font:FONT}},y:{ticks:{color:ink,font:FONT,callback:function(v){ return 'R'+(Math.abs(v)>=1000?String(Math.round(v/100)/10).replace('.',',')+'k':v); },maxTicksLimit:5},grid:{display:false},border:{display:false}}}}}); }catch(_e){}
   }
 
   /* ---- Income ---- */
