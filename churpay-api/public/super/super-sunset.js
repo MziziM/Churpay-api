@@ -253,39 +253,42 @@
   /* ---------- App: downloads from both stores and who is on the app (founder 2026-10-15: 'can i get stats of people
      downloading app' → 'build app card'). Store numbers are read every six hours into the server; a store that is not
      connected yet says what it is waiting for. ---------- */
+  // Redrawn 2026-12-10 (founder: "app tab in growth is so confusing … data not clear"): three figures that answer
+  // how many use it, how many downloaded it and how many signed up; then the weeks, each phone kind in plain words,
+  // and the churches. Store reading only shows when it has a problem. Cards with nowhere to go have no corner.
+  function plainCard(title, sub, body) { return '<section class="card sunset"><h3>' + esc(title) + '</h3>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + body + '</section>'; }
   function appSubview() {
     var a = L().appStats || null;
     if (!a || !a.stores) return subview('<div class="rows">' + row('ob-globe', 'Loading app numbers', 'Google Play, the App Store and Churpay accounts', 'off', 'Loading') + '</div>');
     var p = a.stores.play || {}, s = a.stores.appStore || {}, acc = a.accounts || {};
     var day = function (v) { var d = K.dt(v); return d ? d.getDate() + ' ' + d.toLocaleDateString('en-ZA', { month: 'short' }) : ''; };
-    var kpi = function (v, l) { return '<div class="wk"><b class="num">' + esc(v) + '</b><span>' + esc(l) + '</span></div>'; };
-    var stores = function (key) { return num(p[key]) + num(s[key]); };
-    var kpiRow = '<div class="wks">' + kpi(count(stores('last30')), 'downloads, last 30 days') + kpi(count(stores('last7')), 'downloads, last 7 days') +
-      kpi(count(acc.total), 'accounts made in the app') + kpi(count(acc.new7), 'new accounts this week') + '</div>';
+    var reading = function (st) { return !(st.connected === false || (st.lastError && !st.lastOkAt)); };
+    var phone = function (k) { return arr(a.phones).filter(function (ph) { return String(ph.platform).toLowerCase() === k; })[0] || {}; };
+    var android = phone('android'), iphone = phone('ios');
+    var opened = arr(a.phones).reduce(function (t, ph) { return t + num(ph.active30); }, 0);
+    var top = figs([
+      ['Opened the app', count(opened), 'last 30 days · of ' + plural(acc.total, 'account', 'accounts')],
+      ['Downloads', count(num(p.last30) + num(s.last30)), 'last 30 days · Android ' + count(p.last30) + ' · iPhone ' + count(s.last30)],
+      ['New accounts', count(acc.new30), 'last 30 days · ' + count(acc.new7) + ' this week']
+    ]);
     var weeks = arr(a.weekly).map(function (w) { return { label: day(w.weekStart), value: num(w.play) + num(w.appStore) }; });
-    var storeRows = function (st, name, extra) {
-      if (st.connected === false || (st.lastError && !st.lastOkAt)) {
-        var why = st.lastError || (arr(st.missing).length ? 'Waiting for the ' + arr(st.missing).join(', ') : 'Not connected yet');
-        return row('ob-globe', name + ' is not reading yet', why, 'wait', 'Waiting');
-      }
-      return row('ob-globe', 'Downloads', (st.firstDay ? 'Since ' + day(st.firstDay) : 'Since the first report') + ' · ' + count(st.last30) + ' in the last 30 days', 'ok', count(st.allTime)) + extra +
-        (st.lastError ? row('ob-bell', 'The last read failed', st.lastError, 'late', 'Check') : row('ob-cert', 'Up to date', st.lastOkAt ? 'Read ' + (K.ago(st.lastOkAt) || 'today') : 'Read every six hours', 'off', 'Live'));
+    var best = weeks.reduce(function (b, w) { return w.value > (b ? b.value : 0) ? w : b; }, null);
+    var chart = plainCard('Downloads each week', 'Last 12 weeks · Android and iPhone together',
+      barsCard(weeks, count) + '<div class="fine" style="margin-top:8px">' + esc(best ? 'Best week ' + best.label + ' · ' + plural(best.value, 'download', 'downloads') : 'No downloads in the last 12 weeks') + '</div>');
+    var storeRow = function (st, name, meta, using) {
+      if (!reading(st)) return row('ob-bell', name + ' numbers are not coming in', st.lastError || (arr(st.missing).length ? 'Waiting for the ' + arr(st.missing).join(', ') : 'Not connected yet'), 'wait', 'Waiting');
+      return row('ob-people', name, meta, 'ok', count(using) + ' opened it') + (st.lastError ? row('ob-bell', name + ': the last read failed', st.lastError, 'late', 'Check') : '');
     };
-    var play = storeRows(p, 'Google Play', p.activeDevices != null ? row('ob-people', 'Phones with the app', 'Android devices with Churpay installed on ' + day(p.activeOn) + ' · ' + count(p.uninstalls30) + ' uninstalls in 30 days', 'ok', count(p.activeDevices)) : '');
-    var apple = storeRows(s, 'App Store', num(s.redownloads30) ? row('ob-people', 'Downloaded again', 'The same Apple ID, last 30 days', 'off', count(s.redownloads30)) : '');
-    var phones = arr(a.phones), word = { ios: 'iPhone', android: 'Android' };
-    var people = row('ob-profile', 'Accounts made in the app', count(acc.new30) + ' new in the last 30 days', 'ok', count(acc.total)) +
-      phones.map(function (ph) { return row('ob-bell', (word[ph.platform] || label(ph.platform)) + ' with notifications on', count(ph.active30) + ' opened the app in the last 30 days', 'off', count(ph.people)); }).join('');
-    var churches = arr(a.churches).map(function (c) { var share = c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0; return row('ob-church', c.name, count(c.onApp) + ' of ' + plural(c.people, 'person', 'people') + ' on the app', share >= 50 ? 'ok' : share >= 20 ? 'wait' : 'off', share + '%'); }).join('');
-    return subview('<style>.wks{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}.wk{background:var(--card);border-radius:16px;padding:12px 14px}.wk b{display:block;font-size:24px}.wk span{color:var(--muted);font-size:12px}</style>' +
-      kpiRow +
-      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr;margin-bottom:14px">' +
-      card('', 'Downloads each week', 'Last 12 weeks · Google Play and the App Store together', barsCard(weeks, count) + '<div class="fine" style="margin-top:8px">' + esc('Google Play ' + count(p.last30) + ' · App Store ' + count(s.last30) + ' in the last 30 days') + '</div>') +
-      card('', 'People on the app', 'Churpay accounts, demo church left out', '<div class="rows">' + people + '</div>') +
-      card('', 'Google Play', 'Android', '<div class="rows">' + play + '</div>') +
-      card('', 'App Store', 'iPhone and iPad', '<div class="rows">' + apple + '</div>') +
-      '</div>' +
-      card('', 'Churches on the app', 'Share of each church’s people with an app account', '<div class="rows">' + (churches || row('ob-church', 'No church has app accounts yet', 'They show here as members sign up in the app', 'off', '0')) + '</div>') );
+    var androidMeta = [p.activeDevices != null ? count(p.activeDevices) + ' phones have it' : '', count(p.last30) + ' downloaded', count(p.uninstalls30) + ' removed it'].filter(Boolean).join(' · ');
+    var iphoneMeta = count(s.last30) + ' downloaded' + (num(s.redownloads30) ? ' · ' + count(s.redownloads30) + ' had it before' : '');
+    var updated = [p, s].filter(reading).map(function (st) { return st.lastOkAt; }).filter(Boolean).sort()[0];
+    var phones = plainCard('Android and iPhone', 'Last 30 days',
+      '<div class="rows">' + storeRow(p, 'Android', androidMeta, android.active30) + storeRow(s, 'iPhone', iphoneMeta, iphone.active30) + '</div>' +
+      (updated ? '<div class="fine" style="margin-top:8px">' + esc('Store numbers updated ' + (K.ago(updated) || 'today') + ' · read every six hours') + '</div>' : ''));
+    var churches = arr(a.churches).map(function (c) { var share = c.people ? Math.round(num(c.onApp) / num(c.people) * 100) : 0; return row('ob-church', c.name, count(c.onApp) + ' of ' + plural(c.people, 'person', 'people') + ' have an account in the app', share >= 50 ? 'ok' : share >= 20 ? 'wait' : 'off', share + '%'); }).join('');
+    return subview(top +
+      '<div class="nv-grid hy2" style="grid-template-columns:1.6fr 1fr;margin-bottom:14px">' + chart + phones + '</div>' +
+      plainCard('Churches on the app', 'How many of each church’s people have an account in the app', '<div class="rows">' + (churches || row('ob-church', 'No church has app accounts yet', 'They show here as members sign up in the app', 'off', '0')) + '</div>'));
   }
 
   /* ---------- CRM (its own tab since 2026-09-27): the month, the funnel, what needs someone, demos, the team, wins ---------- */
