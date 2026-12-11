@@ -7,6 +7,5 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
-
-* SCREEN church/giving/overview*   # the branch table shows in and out as a small pie (founder 2026-12-10)
-* SCREEN church/reports/*   # Reports: comparisons are pies, over time lines (founder 2026-12-10)
+* SCREEN owner/3/*   # CRM: rings fill their tile (founder 2026-12-11)
+* SCREEN owner/8/*   # Growth: rings fill their tile (founder 2026-12-11)

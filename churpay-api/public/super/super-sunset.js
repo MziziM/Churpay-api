@@ -260,10 +260,34 @@
       at += len; return c;
     }).join('') : '<circle cx="80" cy="80" r="' + R + '" fill="none" stroke="var(--line)" stroke-width="22"/>';
     var key = '<div class="dev-l" style="flex-direction:column;gap:6px;margin:0">' + parts.map(function (x, i) { var pc = total ? Math.round(num(x.value) / total * 100) : 0; return '<span><em style="background:' + (x.color || SHADES[i % SHADES.length]) + '"></em>' + esc(x.label + ' ' + count(x.value) + (total ? ' · ' + pc + '%' : '')) + '</span>'; }).join('') + '</div>';
-    return '<div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:10px">' +
-      '<svg viewBox="0 0 160 160" style="width:132px;height:132px;flex:none;touch-action:pan-y" role="img" aria-label="' + esc(word) + '" data-dn data-dn-b0="' + esc(count(total)) + '" data-dn-s0="' + esc(word) + '">' + slices +
+    return '<div class="dn-wrap" style="display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:10px">' +
+      '<svg class="dn-svg" viewBox="0 0 160 160" style="width:132px;height:132px;flex:none;touch-action:pan-y" role="img" aria-label="' + esc(word) + '" data-dn data-dn-b0="' + esc(count(total)) + '" data-dn-s0="' + esc(word) + '">' + slices +
       '<text class="dn-b" x="80" y="80" text-anchor="middle" font-size="24" font-weight="600" fill="var(--ink)">' + esc(count(total)) + '</text><text class="dn-s" x="80" y="100" text-anchor="middle" font-size="11" fill="var(--muted)">' + esc(word) + '</text></svg>' +
-      '<div style="min-width:0;flex:1">' + key + (note ? '<div class="fine" style="margin-top:8px">' + esc(note) + '</div>' : '') + '</div></div>';
+      '<div style="min-width:min(190px,100%);flex:1">' + key + (note ? '<div class="fine" style="margin-top:8px">' + esc(note) + '</div>' : '') + '</div></div>';
+  }
+  // Rings fill their tile (founder 2026-12-11: "so much empty space make them fill the spaces"): the ring takes the
+  // tile's free height, up to about half its width; on a phone it takes the width and the key goes under it.
+  if (!window.__dnFill) {
+    window.__dnFill = true;
+    var dnCss = document.createElement('style');
+    dnCss.textContent = '.card:has(> .dn-wrap){display:flex;flex-direction:column}.card:has(> .dn-wrap) > .dn-wrap{flex:1 1 auto}.dn-wrap.dn-stack{flex-direction:column;align-items:center;justify-content:center}.dn-wrap.dn-stack > div{width:100%}';
+    document.head.appendChild(dnCss);
+    var dnSize = function (wrap) {
+      var svg = wrap.querySelector('.dn-svg'); if (!svg || !wrap.isConnected) return;
+      var W = wrap.clientWidth; if (!W) return;
+      var narrow = W < 440, room = W - 230, base = Math.round(narrow ? Math.min(W - 8, 240) : Math.max(140, Math.min(W * 0.34, room, 240)));
+      wrap.classList.remove('dn-stack'); svg.style.width = svg.style.height = base + 'px';
+      var card = wrap.closest('.card'), H = 0;
+      if (card && !narrow) { var cs = getComputedStyle(card); H = card.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top - parseFloat(cs.paddingBottom || 0) - 12; }
+      var size = narrow ? base : Math.round(Math.min(Math.max(base, H), W * 0.55, room, 360));
+      var keyH = wrap.lastElementChild ? wrap.lastElementChild.offsetHeight : 0, tall = narrow ? 0 : Math.round(Math.min(W - 8, H - keyH - 20, 360));
+      if (tall > size * 1.15) { size = tall; wrap.classList.add('dn-stack'); }
+      svg.style.width = svg.style.height = size + 'px';
+    };
+    var dnRO = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { var w = e.target.querySelector('.dn-wrap') || e.target; if (w.__dnBusy) return; w.__dnBusy = true; requestAnimationFrame(function () { dnSize(w); w.__dnBusy = false; }); }); }) : null;
+    var dnScan = function () { Array.prototype.forEach.call(document.querySelectorAll('.dn-wrap:not([data-dn-on])'), function (w) { w.setAttribute('data-dn-on', '1'); dnSize(w); if (dnRO) dnRO.observe(w.closest('.card') || w); }); };
+    new MutationObserver(function () { requestAnimationFrame(dnScan); }).observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener('resize', function () { Array.prototype.forEach.call(document.querySelectorAll('.dn-wrap'), dnSize); });
   }
   if (!window.__dnListen) {
     window.__dnListen = true;
