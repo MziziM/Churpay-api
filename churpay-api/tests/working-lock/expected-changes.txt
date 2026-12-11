@@ -7,3 +7,5 @@
 #   <who> <METHOD> <address>      # why           who: a role (admin, pastor, usher+DEVICE, owner ...) or * for anyone
 #   admin GET /api/admin/statements*   # month now ends at midnight (finding 9)
 #   * SCREEN admin/finance/reports     # "Close" asks first (finding 2)
+* SCREEN church/reports/services*   # children typed in a headcount now count (founder 2026-12-11)
+* GET /api/admin/reports/pastor   # children typed in a headcount now count (founder 2026-12-11)
