@@ -159,3 +159,8 @@ test("the Pastor's month WhatsApp is counted as MARKETING, the category Meta app
   const { TEMPLATE_CONVERSATION_TYPES } = await import("../src/messaging-twilio.js");
   assert.equal(TEMPLATE_CONVERSATION_TYPES.pastor_month, "MARKETING");
 });
+
+test("Services counts children typed in a headcount, not only children checked in (founder 2026-12-11)", async () => {
+  const src = await read("../src/pastor-reports.js");
+  assert.match(src, /greatest\(coalesce\(\(select max\(ar\.children_count\) from church_attendance_records ar where ar\.service_id = s\.id\), 0\),\s*\(select count\(distinct coalesce\(cc\.household_child_id::text, cc\.id::text\)\) from church_children_checkins cc where cc\.service_id = s\.id\)\) as children/);
+});

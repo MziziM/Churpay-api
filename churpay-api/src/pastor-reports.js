@@ -283,13 +283,15 @@ export async function buildPastorReport(rawDb, { churchId, period, access, campu
   if (access.people) {
     const s = {};
     const weekFrom = addDays(P.to, -7 * 12 + 1);
-    // a service's attendance is the headcount the team typed, or the people checked in, whichever is larger
+    // a service's attendance is the headcount the team typed, or the people checked in, whichever is larger;
+    // children the same: the children typed in the headcount, or the children checked in (founder 2026-12-11)
     const rows = await safe("attendance", () => db.any(
       `select s.id, s.service_name as name, to_char(s.service_date, 'YYYY-MM-DD') as d, coalesce(s.is_online, false) as online, to_char(s.starts_at at time zone 'Africa/Johannesburg', 'HH24:MI') as at,
               greatest(coalesce((select max(ar.total_attendance) from church_attendance_records ar where ar.service_id = s.id), 0),
                        (select count(distinct c.member_pk) from church_checkins c where c.service_id = s.id and c.church_id = $1)) as people,
               (select count(*) from church_service_stream_checkins x where x.service_id = s.id) as stream,
-              (select count(distinct coalesce(cc.household_child_id::text, cc.id::text)) from church_children_checkins cc where cc.service_id = s.id) as children
+              greatest(coalesce((select max(ar.children_count) from church_attendance_records ar where ar.service_id = s.id), 0),
+                       (select count(distinct coalesce(cc.household_child_id::text, cc.id::text)) from church_children_checkins cc where cc.service_id = s.id)) as children
          from church_services s
         where s.church_id = $1 and s.service_date between $6::date and $3::date and ($5::uuid is null or s.campus_id = $5::uuid)
         order by s.service_date, s.starts_at`, [...base, weekFrom]), []);
